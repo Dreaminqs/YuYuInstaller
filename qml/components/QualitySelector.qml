@@ -677,15 +677,52 @@ Rectangle {
 
         // Section: Anime Episode Batch Selector (Visible when anime series has multiple episodes)
         Column {
+            id: epBatchCol
             width: parent.width
             spacing: 10
             visible: root.mediaInfo && root.mediaInfo.hasEpisodes
 
+            readonly property var availableSeasonsList: root.getAvailableSeasons()
+            readonly property bool showInlineSeasons: availableSeasonsList.length > 1
+                && availableSeasonsList.length <= 5
+                && (epHeaderBar.width - epTitleRow.implicitWidth - selAllBtn.width - clrAllBtn.width - 36) >= (availableSeasonsList.length * 44)
+
+            Component {
+                id: seasonPillDelegate
+                Rectangle {
+                    required property var modelData
+                    readonly property int seasonNum: modelData
+                    readonly property bool seasonActive: root.isSeasonFullySelected(seasonNum)
+
+                    height: 24
+                    width: sBtnTxt.implicitWidth + 16
+                    radius: 6
+                    color: seasonActive ? Qt.alpha(Theme.accent, 0.22) : (sBtnHover.hovered ? Qt.alpha(Theme.accent, 0.14) : Theme.bgElevated)
+                    border.color: (seasonActive || sBtnHover.hovered) ? Theme.accent : Theme.borderDim
+                    border.width: seasonActive ? 1.5 : 1
+
+                    HoverHandler { id: sBtnHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.selectSeasonEpisodes(seasonNum) }
+
+                    Text {
+                        id: sBtnTxt
+                        anchors.centerIn: parent
+                        text: "S" + parent.seasonNum
+                        color: (parent.seasonActive || sBtnHover.hovered) ? Theme.accent : Theme.textSecondary
+                        font.pixelSize: 11
+                        font.family: Theme.fontFamily
+                        font.weight: Font.Bold
+                    }
+                }
+            }
+
             Item {
+                id: epHeaderBar
                 width: parent.width
                 height: 26
 
                 Row {
+                    id: epTitleRow
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
@@ -713,42 +750,15 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
 
-                    // Dynamic Season Selector Buttons (S1, S2, S3... shown when anime has >1 season)
+                    // Inline Season Selector Buttons when seasons fit comfortably in one row
                     Repeater {
-                        model: {
-                            var sList = root.getAvailableSeasons()
-                            return (sList.length > 1) ? sList : []
-                        }
-
-                        delegate: Rectangle {
-                            required property var modelData
-                            readonly property int seasonNum: modelData
-                            readonly property bool seasonActive: root.isSeasonFullySelected(seasonNum)
-
-                            height: 24
-                            width: sBtnTxt.implicitWidth + 16
-                            radius: 6
-                            color: seasonActive ? Qt.alpha(Theme.accent, 0.22) : (sBtnHover.hovered ? Qt.alpha(Theme.accent, 0.14) : Theme.bgElevated)
-                            border.color: (seasonActive || sBtnHover.hovered) ? Theme.accent : Theme.borderDim
-                            border.width: seasonActive ? 1.5 : 1
-
-                            HoverHandler { id: sBtnHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: root.selectSeasonEpisodes(seasonNum) }
-
-                            Text {
-                                id: sBtnTxt
-                                anchors.centerIn: parent
-                                text: "S" + parent.seasonNum
-                                color: (parent.seasonActive || sBtnHover.hovered) ? Theme.accent : Theme.textSecondary
-                                font.pixelSize: 11
-                                font.family: Theme.fontFamily
-                                font.weight: Font.Bold
-                            }
-                        }
+                        model: epBatchCol.showInlineSeasons ? epBatchCol.availableSeasonsList : []
+                        delegate: seasonPillDelegate
                     }
 
                     // Select All button
                     Rectangle {
+                        id: selAllBtn
                         height: 24
                         width: selAllTxt.implicitWidth + 16
                         radius: 6
@@ -772,6 +782,7 @@ Rectangle {
 
                     // Reset to 1st button
                     Rectangle {
+                        id: clrAllBtn
                         height: 24
                         width: clrAllTxt.implicitWidth + 16
                         radius: 6
@@ -791,6 +802,29 @@ Rectangle {
                             font.family: Theme.fontFamily
                             font.weight: Font.Medium
                         }
+                    }
+                }
+            }
+
+            // Wrapped Season Selector Strip (for multi-season series with 6-20+ seasons so it never overlaps the header)
+            Flickable {
+                visible: epBatchCol.availableSeasonsList.length > 1 && !epBatchCol.showInlineSeasons
+                width: parent.width
+                height: visible ? Math.min(84, seasonFlow.implicitHeight) : 0
+                contentHeight: seasonFlow.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Flow {
+                    id: seasonFlow
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                        model: (!epBatchCol.showInlineSeasons && epBatchCol.availableSeasonsList.length > 1)
+                               ? epBatchCol.availableSeasonsList
+                               : []
+                        delegate: seasonPillDelegate
                     }
                 }
             }
