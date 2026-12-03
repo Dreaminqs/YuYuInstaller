@@ -357,6 +357,65 @@ Item {
                         width: parent.width
                         spacing: 10
 
+                        // v1.2.8 Pro
+                        Rectangle {
+                            width: parent.width
+                            implicitHeight: log128Col.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.bgInput
+                            border.color: Theme.borderDim
+                            border.width: 1
+
+                            Column {
+                                id: log128Col
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 58; height: 20; radius: 4
+                                        color: Theme.accent
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "v1.2.8"
+                                            color: "#07090e"
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 54; height: 18; radius: 9
+                                        color: "#162338"
+                                        border.color: Theme.accent
+                                        border.width: 1
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "CURRENT"
+                                            color: Theme.accent
+                                            font.pixelSize: 9
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: I18n.language === "tr"
+                                          ? "• Diziwatch & HLS İndirme Düzeltmesi: .m3u8 akışlarında 'Starting...' aşamasında takılmaya yol açan parça boyutu parametresi düzeltildi; manifest okunurken anlık bağlanma durumu ve tahmini dosya boyutu eklendi\n• Çoklu Sezon Taşma Düzeltmesi: 6-20+ sezonlu uzun dizilerde sezon butonlarının sola taşıp başlıkla çakışması engellendi; sezon butonları otomatik olarak düzenli alt şeride (Flow) taşınıyor\n• Oynatıcı & Hata Raporlama: NP_GATE proof-of-work korumalı oynatıcılarda erken hata bildirimi ve toplu bölüm çözümlemede çift deneme hatası giderildi"
+                                          : (I18n.language === "uk"
+                                             ? "• Виправлення HLS та Diziwatch: Усунуто зависання на 'Starting...' для потоків .m3u8, додано миттєвий статус підключення та коректний розрахунок приблизного розміру\n• Адаптивний вибір сезонів: Для серіалів із великою кількістю сезонів (6-20+) кнопки сезонів автоматично переносяться в акуратну сітку без накладання на заголовок\n• Діагностика плеєрів: Додано зрозуміле сповіщення про захист NP_GATE та усунуто повторний запит при помилці розпізнавання серії"
+                                             : "• Diziwatch & HLS Stall Fix: Removed chunk-size throttling on HLS (.m3u8) streams causing downloads to stall on 'Starting...', added instant connecting feedback and decimal size-estimate parsing\n• Multi-Season Layout Fix: Fixed season selector overflow on 6-20+ season series by automatically wrapping season pills into a clean Flow strip below the header\n• Player & Error Diagnostics: Added clear detection for NP_GATE proof-of-work protected players and prevented duplicate episode-resolution retries")
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    font.family: Theme.fontFamily
+                                    lineHeight: 1.45
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+
                         // v1.2.7 Pro
                         Rectangle {
                             width: parent.width
@@ -376,25 +435,12 @@ Item {
                                     spacing: 8
                                     Rectangle {
                                         width: 58; height: 20; radius: 4
-                                        color: Theme.accent
+                                        color: "#222c3c"
                                         Text {
                                             anchors.centerIn: parent
                                             text: "v1.2.7"
-                                            color: "#07090e"
+                                            color: Theme.textSecondary
                                             font.pixelSize: 11
-                                            font.weight: Font.Bold
-                                        }
-                                    }
-                                    Rectangle {
-                                        width: 54; height: 18; radius: 9
-                                        color: "#162338"
-                                        border.color: Theme.accent
-                                        border.width: 1
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "CURRENT"
-                                            color: Theme.accent
-                                            font.pixelSize: 9
                                             font.weight: Font.Bold
                                         }
                                     }
