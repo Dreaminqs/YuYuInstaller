@@ -571,7 +571,11 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
     QNetworkRequest request(iframeUrl);
     request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     request.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    request.setRawHeader("Accept-Language", "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7");
     request.setRawHeader("Referer", "https://diziwatch.app/");
+    request.setRawHeader("Sec-Fetch-Dest", "iframe");
+    request.setRawHeader("Sec-Fetch-Mode", "navigate");
+    request.setRawHeader("Sec-Fetch-Site", "cross-site");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
     QNetworkReply *reply = m_netManager.get(request);
@@ -603,6 +607,12 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
             QJsonDocument npDoc = QJsonDocument::fromJson(npJsonBytes);
             if (npDoc.isObject()) {
                 QJsonObject npObj = npDoc.object();
+                if (html.contains("NP_GATE") && npObj.value("gate").isObject()) {
+                    emit analysisError("Bu Diziwatch bölümü anti-bot / proof-of-work koruması (NP_GATE) kullandığı için otomatik indirilemiyor. Farklı bir anime veya klasik oynatıcılı bölüm deneyin.");
+                    m_isAnalyzing = false;
+                    emit analyzingChanged();
+                    return;
+                }
                 QJsonArray sources = npObj.value("sources").toArray();
                 QString masterUrl;
                 if (!sources.isEmpty()) {

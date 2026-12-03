@@ -516,6 +516,9 @@ void DownloadManager::resolveEpisodePageAndStart(const QueuedTask &task) {
 
     connect(epResolver, &UrlAnalyzer::analysisError, this, [this, epResolver, taskId = task.id](const QString &errMsg) {
         epResolver->deleteLater();
+        if (m_taskRegistry.contains(taskId)) {
+            m_taskRegistry[taskId].useYtDlp = true;
+        }
         handleDownloadFailed(taskId, errMsg);
     });
 

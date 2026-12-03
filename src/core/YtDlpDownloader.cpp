@@ -46,7 +46,20 @@ void YtDlpDownloader::start() {
 
     m_isRunning = true;
     m_isPaused = false;
+    m_firstProgressSent = false;
+    m_speedString.clear();
+    m_etaString.clear();
     emit runningChanged();
+
+    QString encodedUrl = QString::fromUtf8(QUrl::fromUserInput(m_url.trimmed()).toEncoded(QUrl::FullyEncoded));
+    if (encodedUrl.isEmpty()) encodedUrl = m_url.trimmed();
+
+    QString lowerUrl = encodedUrl.toLower();
+    bool isYouTube = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
+    bool isHlsStream = lowerUrl.contains(".m3u8") || lowerUrl.contains("/nm.php") || lowerUrl.contains("pichive.online");
+    bool isSocial = lowerUrl.contains("instagram.com") || lowerUrl.contains("tiktok.com") ||
+                    lowerUrl.contains("twitter.com") || lowerUrl.contains("x.com") ||
+                    lowerUrl.contains("facebook.com") || lowerUrl.contains("fb.watch");
 
     QStringList args;
     args << "--encoding" << "utf-8";
@@ -58,21 +71,14 @@ void YtDlpDownloader::start() {
     args << "--socket-timeout" << "15";
     args << "--retries" << "3";
     args << "--concurrent-fragments" << "4";
-    args << "--buffer-size" << "64K";
-    args << "--http-chunk-size" << "10M";
+    if (!isHlsStream) {
+        args << "--buffer-size" << "64K";
+        args << "--http-chunk-size" << "10M";
+    }
 
     if (m_speedLimitMBps > 0) {
         args << "--limit-rate" << QString("%1M").arg(m_speedLimitMBps);
     }
-
-    QString encodedUrl = QString::fromUtf8(QUrl::fromUserInput(m_url.trimmed()).toEncoded(QUrl::FullyEncoded));
-    if (encodedUrl.isEmpty()) encodedUrl = m_url.trimmed();
-
-    QString lowerUrl = encodedUrl.toLower();
-    bool isYouTube = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
-    bool isSocial = lowerUrl.contains("instagram.com") || lowerUrl.contains("tiktok.com") ||
-                    lowerUrl.contains("twitter.com") || lowerUrl.contains("x.com") ||
-                    lowerUrl.contains("facebook.com") || lowerUrl.contains("fb.watch");
 
     if (!isYouTube && !m_impersonateRetried) {
         args << "--impersonate" << "Chrome";
@@ -253,6 +259,16 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
         return;
     }
 
+    // Intermediate status before first progress line so UI does not stay stuck on "Starting..."
+    if (line.contains("Downloading m3u8", Qt::CaseInsensitive) ||
+        line.contains("Downloading webpage", Qt::CaseInsensitive) ||
+        line.contains("Total fragments:", Qt::CaseInsensitive)) {
+        if (!m_firstProgressSent && m_speedString.isEmpty()) {
+            emit progressUpdated(-1, "Connecting...", "--:--", -1, -1);
+        }
+        return;
+    }
+
     // Pattern 1: Custom progress template
     if (line.startsWith("DOWNLOAD_PROGRESS:")) {
         QString data = line.mid(18).trimmed();
@@ -268,7 +284,12 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
             bool totOk = false;
             qint64 tot = parts[4].trimmed().toLongLong(&totOk);
             if (!totOk && parts.size() > 5) {
-                tot = parts[5].trimmed().toLongLong(&totOk);
+                double estTot = parts[5].trimmed().toDouble(&totOk);
+                if (totOk && estTot > 0.0) {
+                    tot = static_cast<qint64>(estTot);
+                } else {
+                    totOk = false;
+                }
             }
 
             if (pctOk && pct >= 0.0) {
@@ -276,12 +297,15 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
             }
             if (!speed.isEmpty() && speed != "NA" && speed != "Unknown B/s") {
                 m_speedString = speed;
+            } else if (m_speedString.isEmpty() && downOk && down > 0) {
+                m_speedString = "Connecting...";
             }
             if (!eta.isEmpty() && eta != "NA") {
                 m_etaString = eta;
             }
 
-            if (m_progressTimer.hasExpired(250) || m_progress >= 99.0) {
+            if (!m_firstProgressSent || m_progressTimer.hasExpired(250) || m_progress >= 99.0) {
+                m_firstProgressSent = true;
                 m_progressTimer.restart();
                 emit progressUpdated(m_progress, m_speedString, m_etaString,
                                      downOk ? down : -1,
