@@ -1327,18 +1327,25 @@ void UrlAnalyzer::resolveDoodstreamPass(const QUrl &embedUrl, const QString &pas
             m_isAnalyzing = false;
             emit analyzingChanged();
 
+            QString finalTitle = !m_overrideTitle.isEmpty() ? m_overrideTitle : (title.isEmpty() ? "PlayMogo Video" : title);
+            QString finalAuthor = !m_overrideAuthor.isEmpty() ? m_overrideAuthor : authorName;
+            QString finalThumb = !m_overrideThumb.isEmpty() ? m_overrideThumb : thumb;
+
             if (m_currentInfo) {
                 m_currentInfo->deleteLater();
             }
             m_currentInfo = new MediaInfo(this);
             m_currentInfo->setUrl(finalVideoUrl);
-            m_currentInfo->setTitle(title.isEmpty() ? "PlayMogo Video" : title);
-            m_currentInfo->setAuthor(authorName);
-            m_currentInfo->setThumbnailUrl(thumb);
+            m_currentInfo->setTitle(finalTitle);
+            m_currentInfo->setAuthor(finalAuthor);
+            m_currentInfo->setThumbnailUrl(finalThumb);
             m_currentInfo->setIsDirectFile(true);
             m_currentInfo->setReferer(embedUrl.toString());
 
-            populateDirectFileOptions(m_currentInfo, 0, "video/mp4", (title.isEmpty() ? "video" : title) + ".mp4");
+            populateDirectFileOptions(m_currentInfo, 0, "video/mp4", finalTitle + ".mp4");
+            if (m_pendingEpisodes.size() > 1) {
+                m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+            }
 
             emit mediaInfoChanged();
             emit analysisSuccess(m_currentInfo);
@@ -1375,12 +1382,14 @@ void UrlAnalyzer::startPlaymogoResolve(const QUrl &url) {
     reply->ignoreSslErrors();
     m_currentReply = reply;
 
-    connect(reply, &QNetworkReply::finished, this, [this, reply, targetUrl]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, origTargetUrl = targetUrl]() {
         if (m_currentReply == reply) {
             m_currentReply = nullptr;
         }
         int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QByteArray data = reply->readAll();
+        // doodstream.com/e/... redirects to playmogo.com/e/...; pass_md5 tokens are bound to the final host
+        QUrl targetUrl = reply->url().isValid() ? reply->url() : origTargetUrl;
         reply->deleteLater();
 
         if (statusCode >= 200 && statusCode < 400 && !data.isEmpty()) {
@@ -2421,14 +2430,59 @@ QVariantList parseTurkanimeEpisodeList(const QString &html, const QString &anime
     return epList;
 }
 
+// Unpacks Dean Edwards p,a,c,k,e,d obfuscated JS (used by Uqload and many XFileSharing hosts)
+QString unpackDeanEdwards(const QString &html) {
+    static const QRegularExpression packRe(
+        R"(\}\('((?:\\.|[^'\\])*)',\s*(\d+),\s*(\d+),\s*'((?:\\.|[^'\\])*)'\.split\('\|'\))",
+        QRegularExpression::DotMatchesEverythingOption);
+    auto m = packRe.match(html);
+    if (!m.hasMatch()) return QString();
+
+    QString p = m.captured(1);
+    p.replace("\\'", "'");
+    p.replace("\\\\", "\\");
+    int radix = m.captured(2).toInt();
+    QStringList k = m.captured(4).split('|');
+    if (radix < 2 || radix > 62) return QString();
+
+    static const QString digits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    static const QRegularExpression wordRe(R"(\b[0-9a-zA-Z]+\b)");
+    QString out;
+    out.reserve(p.size() * 2);
+    int last = 0;
+    auto it = wordRe.globalMatch(p);
+    while (it.hasNext()) {
+        auto wm = it.next();
+        out += p.mid(last, wm.capturedStart() - last);
+        QString w = wm.captured(0);
+        qint64 val = 0;
+        bool ok = true;
+        for (QChar ch : w) {
+            int d = digits.indexOf(ch);
+            if (d < 0 || d >= radix) { ok = false; break; }
+            val = val * radix + d;
+            if (val > 1000000) { ok = false; break; }
+        }
+        if (ok && val < k.size() && !k.at(static_cast<int>(val)).isEmpty()) {
+            out += k.at(static_cast<int>(val));
+        } else {
+            out += w;
+        }
+        last = wm.capturedEnd();
+    }
+    out += p.mid(last);
+    return out;
+}
+
 int scoreTurkanimeHostLabel(const QString &rawLabel) {
     QString u = rawLabel.toUpper();
     if (u.contains("TAU")) return 0;
     if (u.contains("MAIL.RU") || u.contains("OK.RU") || u.contains("ODNOKLASSNIKI") ||
         u.contains("SENDVID") || u.contains("VIDEA") || u.contains("DAILYMOTION")) return 1;
-    if (u.contains("SIBNET") || u.contains("YOURUPLOAD")) return 2;
+    if (u.contains("SIBNET") || u.contains("UQLOAD")) return 2;
     if (u.contains("DOOD") || u.contains("DRIVE") || u.contains("GDRIVE") ||
-        u.contains("VOE") || u.contains("MP4UPLOAD") || u.contains("UQLOAD")) return 3;
+        u.contains("VOE") || u.contains("MP4UPLOAD")) return 3;
+    if (u.contains("YOURUPLOAD")) return 5;
     if (u.contains("MEDIA.CM")) return 99;
     return 4;
 }
@@ -3056,8 +3110,66 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
             return;
         }
 
-        // 4. Doodstream / PlayMogo
-        if (realUrl.contains("dood", Qt::CaseInsensitive) || realUrl.contains("ds2play.", Qt::CaseInsensitive)) {
+        // 4. Uqload (Dean Edwards packed JWPlayer config -> HLS master.m3u8)
+        if (realUrl.contains("uqload.", Qt::CaseInsensitive)) {
+            QNetworkRequest uqReq((QUrl(realUrl)));
+            uqReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            uqReq.setRawHeader("Referer", "https://turkanime.to/");
+            uqReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            QNetworkReply *uqReply = m_netManager.get(uqReq);
+            uqReply->ignoreSslErrors();
+            m_currentReply = uqReply;
+
+            connect(uqReply, &QNetworkReply::finished, this, [this, uqReply, realUrl, remaining, videoPageUrl, formattedTitle, poster]() {
+                if (m_currentReply == uqReply) m_currentReply = nullptr;
+                QString finalEmbedUrl = uqReply->url().isValid() ? uqReply->url().toString() : realUrl;
+                QString uqHtml = QString::fromUtf8(uqReply->readAll());
+                uqReply->deleteLater();
+
+                QString unpacked = unpackDeanEdwards(uqHtml);
+                QString searchBody = unpacked.isEmpty() ? uqHtml : (unpacked + "\n" + uqHtml);
+                searchBody.replace(R"(\/)", "/");
+
+                static const QRegularExpression hlsRe(R"((https?://[^"'\s\\<>]+\.m3u8[^"'\s\\<>]*))", QRegularExpression::CaseInsensitiveOption);
+                auto mh = hlsRe.match(searchBody);
+                if (mh.hasMatch()) {
+                    setupStreamMediaInfo(mh.captured(1), formattedTitle, "TürkAnime TV (Uqload)", poster, finalEmbedUrl);
+                    return;
+                }
+
+                static const QRegularExpression mp4Re(R"((https?://[^"'\s\\<>]+\.mp4[^"'\s\\<>]*))", QRegularExpression::CaseInsensitiveOption);
+                auto mm = mp4Re.match(searchBody);
+                if (mm.hasMatch()) {
+                    m_isAnalyzing = false;
+                    emit analyzingChanged();
+                    if (m_currentInfo) m_currentInfo->deleteLater();
+                    m_currentInfo = new MediaInfo(this);
+                    m_currentInfo->setUrl(mm.captured(1));
+                    m_currentInfo->setTitle(formattedTitle);
+                    m_currentInfo->setAuthor("TürkAnime TV (Uqload)");
+                    m_currentInfo->setThumbnailUrl(poster);
+                    m_currentInfo->setIsDirectFile(true);
+                    m_currentInfo->setReferer(finalEmbedUrl);
+                    populateDirectFileOptions(m_currentInfo, 0, "video/mp4", formattedTitle + ".mp4");
+                    if (m_pendingEpisodes.size() > 1) m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+                    emit mediaInfoChanged();
+                    emit analysisSuccess(m_currentInfo);
+                    return;
+                }
+                resolveTurkanimeEmbeds(remaining, videoPageUrl, formattedTitle, poster);
+            });
+            return;
+        }
+
+        // 5. Doodstream / PlayMogo (with rollover to next button if it fails)
+        if (realUrl.contains("dood", Qt::CaseInsensitive) || realUrl.contains("ds2play.", Qt::CaseInsensitive) ||
+            realUrl.contains("playmogo.", Qt::CaseInsensitive)) {
+            m_overrideTitle = formattedTitle;
+            m_overrideAuthor = "TürkAnime TV";
+            m_overrideThumb = poster;
+            m_turkanimeFallbackEmbeds = remaining;
+            m_turkanimeVideoPageUrl = videoPageUrl;
+            m_ytDlpRetried = true; // PlayMogo is unsupported by yt-dlp; skip its retry and roll over immediately
             startPlaymogoResolve(QUrl(realUrl));
             return;
         }
@@ -3318,6 +3430,13 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         return;
     }
 
+    // 3.9. Unpack Dean Edwards p,a,c,k,e,d obfuscated player config if present (e.g. Uqload direct embed links)
+    QString unpackedPageJs = unpackDeanEdwards(html);
+    if (!unpackedPageJs.isEmpty()) {
+        unpackedPageJs.replace(R"(\/)", "/");
+        unescapedHtml += "\n" + unpackedPageJs;
+    }
+
     // 4. Scan for direct HLS stream (.m3u8) in HTML / script tags
     QRegularExpression m3u8Re(R"((https?://[^"'\s<>]+\.m3u8[^"'\s<>]*))", QRegularExpression::CaseInsensitiveOption);
     auto m3u8Match = m3u8Re.match(unescapedHtml);
@@ -3453,6 +3572,10 @@ void UrlAnalyzer::onIframeFetchFinished() {
     if (httpCode >= 200 && httpCode < 400 && !htmlBytes.isEmpty()) {
         QString html = QString::fromUtf8(htmlBytes);
         QString unescaped = html;
+        QString unpackedIframeJs = unpackDeanEdwards(html);
+        if (!unpackedIframeJs.isEmpty()) {
+            unescaped += "\n" + unpackedIframeJs;
+        }
         unescaped.replace(R"(\/)", "/");
 
         // 0. Check for embedded player ajax_sources
