@@ -357,6 +357,65 @@ Item {
                         width: parent.width
                         spacing: 10
 
+                        // v1.2.9 Pro
+                        Rectangle {
+                            width: parent.width
+                            implicitHeight: log129Col.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.bgInput
+                            border.color: Theme.borderDim
+                            border.width: 1
+
+                            Column {
+                                id: log129Col
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 58; height: 20; radius: 4
+                                        color: Theme.accent
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "v1.2.9"
+                                            color: "#07090e"
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 54; height: 18; radius: 9
+                                        color: "#162338"
+                                        border.color: Theme.accent
+                                        border.width: 1
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "CURRENT"
+                                            color: Theme.accent
+                                            font.pixelSize: 9
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: I18n.language === "tr"
+                                          ? "• Yeni Anime Platformları: AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime) ve TürkAnime TV (turkanime.to) dizi ve bölüm çözümleyici desteği eklendi\n• Uqload & PlayMogo Çözümleyici: TürkAnime TV üzerinde Uqload (Dean Edwards JS açıcı ile doğrudan 1080p HLS) desteği, DoodStream -> PlayMogo yönlendirme düzeltmesi ve alternatif kaynaklara otomatik geçiş eklendi\n• Çok Kanallı HLS Ses Birleştirme: Ayrı ses izine sahip HLS (.m3u8) akışlarında video ve yüksek kaliteli ses akışının otomatik birleştirilmesi sağlandı"
+                                          : (I18n.language === "uk"
+                                             ? "• Нові аніме-платформи: Додано підтримку серіалів та епізодів AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime) та TürkAnime TV (turkanime.to)\n• Підтримка Uqload та PlayMogo: Додано розпакувальник Uqload 1080p HLS, виправлено перенаправлення DoodStream -> PlayMogo та автоматичне перемикання між дзеркалами\n• Багатопотокове аудіо HLS: Автоматичне об'єднання окремих відео- та аудіодоріжок для потоків HLS (.m3u8)"
+                                             : "• New Anime Platforms: Added series and episode resolver support for AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime), and TürkAnime TV (turkanime.to)\n• Uqload & PlayMogo Resolver: Added native Uqload Dean Edwards JS unpacker (1080p HLS), fixed DoodStream -> PlayMogo redirect handling, and added automatic mirror failover\n• Multi-Stream HLS Audio Muxing: Enabled automatic separate-audio HLS track merging for crystal-clear audio on demuxed streams")
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    font.family: Theme.fontFamily
+                                    lineHeight: 1.45
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+
                         // v1.2.8 Pro
                         Rectangle {
                             width: parent.width
@@ -376,25 +435,12 @@ Item {
                                     spacing: 8
                                     Rectangle {
                                         width: 58; height: 20; radius: 4
-                                        color: Theme.accent
+                                        color: "#222c3c"
                                         Text {
                                             anchors.centerIn: parent
                                             text: "v1.2.8"
-                                            color: "#07090e"
+                                            color: Theme.textSecondary
                                             font.pixelSize: 11
-                                            font.weight: Font.Bold
-                                        }
-                                    }
-                                    Rectangle {
-                                        width: 54; height: 18; radius: 9
-                                        color: "#162338"
-                                        border.color: Theme.accent
-                                        border.width: 1
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "CURRENT"
-                                            color: Theme.accent
-                                            font.pixelSize: 9
                                             font.weight: Font.Bold
                                         }
                                     }
