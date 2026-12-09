@@ -57,6 +57,7 @@ void YtDlpDownloader::start() {
     QString lowerUrl = encodedUrl.toLower();
     bool isYouTube = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
     bool isHlsStream = lowerUrl.contains(".m3u8") || lowerUrl.contains("/nm.php") || lowerUrl.contains("pichive.online");
+    bool isSeparateAudioHls = lowerUrl.contains("dramahot.") || lowerUrl.contains("drama1.");
     bool isSocial = lowerUrl.contains("instagram.com") || lowerUrl.contains("tiktok.com") ||
                     lowerUrl.contains("twitter.com") || lowerUrl.contains("x.com") ||
                     lowerUrl.contains("facebook.com") || lowerUrl.contains("fb.watch");
@@ -121,11 +122,21 @@ void YtDlpDownloader::start() {
             targetHeight = numStr.toInt();
             if (targetHeight <= 0) targetHeight = 1080;
         }
-        args << "-f" << QString("bestvideo[height<=%1]+bestaudio/best[height<=%1]/bestvideo+bestaudio/best").arg(targetHeight);
+        if (isSeparateAudioHls) {
+            args << "--audio-multistreams";
+            args << "-f" << QString("bv*[height<=%1]+ba[format_id^=aud-]/bv*[height<=%1]+ba/b[height<=%1]/bv*+ba/b").arg(targetHeight);
+        } else {
+            args << "-f" << QString("bestvideo[height<=%1]+bestaudio/best[height<=%1]/bestvideo+bestaudio/best").arg(targetHeight);
+        }
         args << "--merge-output-format" << "mp4";
     } else {
         // High quality video with merged audio (Best available)
-        args << "-f" << "bestvideo+bestaudio/best";
+        if (isSeparateAudioHls) {
+            args << "--audio-multistreams";
+            args << "-f" << "bv*+ba[format_id^=aud-]/bv*+ba/b";
+        } else {
+            args << "-f" << "bestvideo+bestaudio/best";
+        }
         args << "--merge-output-format" << "mp4";
     }
 

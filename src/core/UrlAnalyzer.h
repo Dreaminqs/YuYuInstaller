@@ -57,6 +57,11 @@ private:
     void startAnimecixResolve(const QUrl &url);
     void startAniarsivResolve(const QUrl &url);
     void fetchAniarsivEpisode(const QString &episodeSlug, const QString &fallbackTitle = QString(), const QString &fallbackThumb = QString(), int fallbackSeason = 1);
+    void startHianimesResolve(const QUrl &url);
+    void resolveZokoAnimeStream(const QString &zokoUrl, const QString &title, const QString &poster, const QStringList &fallbackLinks = {});
+    void startTurkanimeResolve(const QUrl &url);
+    void fetchTurkanimeVideoPage(const QUrl &videoUrl, const QString &fallbackAnimeTitle = QString(), const QString &fallbackPoster = QString());
+    void resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUrl &videoPageUrl, const QString &formattedTitle, const QString &poster);
     void startTauVideoResolve(const QString &tauId, const QString &animeTitle, int season, int episode, const QString &epName, const QString &poster, const QStringList &fallbackEmbeds = {}, const QVariantList &episodeList = {});
     void startWebPageScrape(const QUrl &url);
     void fetchIframeContent(const QUrl &iframeUrl, const QString &title, const QString &thumb, const QString &providerName);
@@ -92,5 +97,10 @@ private:
     QString m_pendingTitle;
     QString m_pendingThumb;
     QString m_pendingProvider;
+    QString m_overrideTitle;
+    QString m_overrideAuthor;
+    QString m_overrideThumb;
+    QStringList m_turkanimeFallbackEmbeds;
+    QUrl m_turkanimeVideoPageUrl;
     QVariantList m_pendingEpisodes;
 };

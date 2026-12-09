@@ -433,6 +433,9 @@ void DownloadManager::startTask(const QueuedTask &task) {
         (lowerTaskUrl.contains("openani.me/anime/") && !lowerTaskUrl.contains(".mp4") && !lowerTaskUrl.contains(".m3u8")) ||
         (lowerTaskUrl.contains("animecix.") && lowerTaskUrl.contains("/titles/") && lowerTaskUrl.contains("/episode/")) ||
         (lowerTaskUrl.contains("aniarsiv.com/") && lowerTaskUrl.contains("/izle/") && !lowerTaskUrl.contains(".mp4") && !lowerTaskUrl.contains(".m3u8")) ||
+        (lowerTaskUrl.contains("hianimes.") && lowerTaskUrl.contains("/watch/") && !lowerTaskUrl.contains(".m3u8")) ||
+        (lowerTaskUrl.contains("zokoanime.video/stream/")) ||
+        ((lowerTaskUrl.contains("turkanime.to/") || lowerTaskUrl.contains("turkanimetv.")) && lowerTaskUrl.contains("/video/")) ||
         ((lowerTaskUrl.contains("diziwatch.app/") || lowerTaskUrl.contains("diziwatch.net/") || lowerTaskUrl.contains("diziwatch.com/")) && !lowerTaskUrl.contains(".m3u8") && !lowerTaskUrl.contains("master."));
 
     if (isUnresolvedAnimePage) {
@@ -748,6 +751,8 @@ void DownloadManager::addDownload(const QString &url, const QString &title, cons
                         lowerUrl.contains("doodcdn") ||
                         lowerUrl.contains("openani.me") ||
                         lowerUrl.contains("animearsiv.org") ||
+                        lowerUrl.contains("sibnet.ru/v/") ||
+                        lowerUrl.contains("vidcache.net") ||
                         (m_urlAnalyzer.currentMediaInfo() && m_urlAnalyzer.currentMediaInfo()->isDirectFile()));
 
     bool useYtDlp = isWebPlatform || (!isDirectFile && !FFmpegProcessor::findYtDlpExecutable().isEmpty());

@@ -178,6 +178,11 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
     m_analyzingUrl = trimmed;
     m_pageReferer.clear();
     m_pendingEpisodes.clear();
+    m_overrideTitle.clear();
+    m_overrideAuthor.clear();
+    m_overrideThumb.clear();
+    m_turkanimeFallbackEmbeds.clear();
+    m_turkanimeVideoPageUrl.clear();
     m_ytDlpRetried = false;
     m_oembedRetried = false;
     m_isAnalyzing = true;
@@ -224,6 +229,22 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
     // 0.05 AniArsiv automated URL resolver
     if (lower.contains("aniarsiv.com")) {
         startAniarsivResolve(url);
+        return;
+    }
+
+    // 0.06 HiAnimes (hianimes.se) & ZokoAnime stream resolver
+    if (lower.contains("hianimes.se") || lower.contains("hianimes.")) {
+        startHianimesResolve(url);
+        return;
+    }
+    if (lower.contains("zokoanime.video/stream/")) {
+        resolveZokoAnimeStream(url.toString(), "HiAnime Episode", "");
+        return;
+    }
+
+    // 0.07 TurkAnime TV (turkanime.to) automated URL resolver
+    if (lower.contains("turkanime.to") || lower.contains("turkanimetv.")) {
+        startTurkanimeResolve(url);
         return;
     }
 
@@ -2275,6 +2296,784 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
     });
 }
 
+namespace {
+QJsonObject deobfuscateZokoPayload(const QString &base64Blob) {
+    QByteArray raw = QByteArray::fromBase64(base64Blob.trimmed().toLatin1());
+    if (raw.isEmpty()) return QJsonObject();
+    static const QByteArray key("otaku-embed-v1");
+    for (int i = 0; i < raw.size(); ++i) {
+        raw[i] = static_cast<char>(static_cast<unsigned char>(raw[i]) ^ static_cast<unsigned char>(key[i % key.size()]));
+    }
+    QJsonDocument doc = QJsonDocument::fromJson(raw);
+    return doc.isObject() ? doc.object() : QJsonObject();
+}
+
+QJsonObject extractHianimesInitialDetails(const QString &html) {
+    static const QRegularExpression pushRe(R"raw(self\.__next_f\.push\(\[1,("(?:\\.|[^"\\])*")\]\))raw");
+    auto it = pushRe.globalMatch(html);
+    while (it.hasNext()) {
+        auto m = it.next();
+        QString quoted = m.captured(1);
+        if (!quoted.contains("initialDetails")) continue;
+
+        QByteArray wrapped = "[" + quoted.toUtf8() + "]";
+        QJsonDocument strDoc = QJsonDocument::fromJson(wrapped);
+        if (!strDoc.isArray() || strDoc.array().isEmpty()) continue;
+
+        QString chunk = strDoc.array().first().toString();
+        int keyIdx = chunk.indexOf("\"initialDetails\":");
+        if (keyIdx < 0) continue;
+
+        int braceStart = chunk.indexOf('{', keyIdx + 16);
+        if (braceStart < 0) continue;
+
+        int depth = 0;
+        bool inStr = false;
+        bool esc = false;
+        int braceEnd = -1;
+        for (int i = braceStart; i < chunk.length(); ++i) {
+            QChar ch = chunk.at(i);
+            if (inStr) {
+                if (esc) {
+                    esc = false;
+                } else if (ch == '\\') {
+                    esc = true;
+                } else if (ch == '"') {
+                    inStr = false;
+                }
+            } else {
+                if (ch == '"') {
+                    inStr = true;
+                } else if (ch == '{') {
+                    ++depth;
+                } else if (ch == '}') {
+                    --depth;
+                    if (depth == 0) {
+                        braceEnd = i;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (braceEnd > braceStart) {
+            QString jsonSub = chunk.mid(braceStart, braceEnd - braceStart + 1);
+            QJsonDocument objDoc = QJsonDocument::fromJson(jsonSub.toUtf8());
+            if (objDoc.isObject()) {
+                QJsonObject obj = objDoc.object();
+                if (!obj.isEmpty()) return obj;
+            }
+        }
+    }
+    return QJsonObject();
+}
+
+QString decodeHtmlEntitiesBasic(QString s) {
+    s.replace("&amp;", "&");
+    s.replace("&quot;", "\"");
+    s.replace("&#039;", "'");
+    s.replace("&#39;", "'");
+    s.replace("&apos;", "'");
+    s.replace("&lt;", "<");
+    s.replace("&gt;", ">");
+    s.replace("&nbsp;", " ");
+    return s.trimmed();
+}
+
+QVariantList parseTurkanimeEpisodeList(const QString &html, const QString &animeTitle) {
+    QVariantList epList;
+    QSet<QString> seenUrls;
+    static const QRegularExpression epItemRe(
+        R"(<a\s+href=["'](https?://(?:www\.)?turkanime\.to/video/[^"']+)["'][^>]*class=["'][^"']*menum-satir[^"']*["'][^>]*>[\s\S]*?<span\s+class=["']menum-ad["']>([^<]+)</span>)",
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression numRe(R"((\d+))");
+
+    auto it = epItemRe.globalMatch(html);
+    int idx = 0;
+    while (it.hasNext()) {
+        auto m = it.next();
+        QString epUrl = decodeHtmlEntitiesBasic(m.captured(1));
+        if (epUrl.isEmpty() || seenUrls.contains(epUrl)) continue;
+        seenUrls.insert(epUrl);
+        ++idx;
+
+        QString label = decodeHtmlEntitiesBasic(m.captured(2));
+        int epNum = idx;
+        auto nm = numRe.match(label);
+        if (nm.hasMatch()) {
+            epNum = nm.captured(1).toInt();
+        }
+
+        QString epTitle = animeTitle.isEmpty()
+            ? label
+            : QString("%1 - S01E%2 - %3").arg(animeTitle).arg(epNum, 2, 10, QChar('0')).arg(label);
+
+        QVariantMap map;
+        map["season"] = 1;
+        map["episode"] = epNum;
+        map["title"] = epTitle;
+        map["label"] = label.isEmpty() ? QString("%1. Bölüm").arg(epNum) : label;
+        map["url"] = epUrl;
+        map["isDirect"] = false;
+        map["referer"] = "https://turkanime.to/";
+        epList.append(map);
+    }
+    return epList;
+}
+
+int scoreTurkanimeHostLabel(const QString &rawLabel) {
+    QString u = rawLabel.toUpper();
+    if (u.contains("TAU")) return 0;
+    if (u.contains("MAIL.RU") || u.contains("OK.RU") || u.contains("ODNOKLASSNIKI") ||
+        u.contains("SENDVID") || u.contains("VIDEA") || u.contains("DAILYMOTION")) return 1;
+    if (u.contains("SIBNET") || u.contains("YOURUPLOAD")) return 2;
+    if (u.contains("DOOD") || u.contains("DRIVE") || u.contains("GDRIVE") ||
+        u.contains("VOE") || u.contains("MP4UPLOAD") || u.contains("UQLOAD")) return 3;
+    if (u.contains("MEDIA.CM")) return 99;
+    return 4;
+}
+} // namespace
+
+void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
+    m_pageReferer = "https://hianimes.se/";
+    QString urlStr = url.toString().trimmed();
+
+    static const QRegularExpression detailsRe(R"(hianimes\.[a-z]+/details/([^/?#]+))", QRegularExpression::CaseInsensitiveOption);
+    auto mDet = detailsRe.match(urlStr);
+    if (mDet.hasMatch()) {
+        QString detailSlug = QUrl::fromPercentEncoding(mDet.captured(1).toUtf8()).trimmed();
+        if (detailSlug.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("HiAnime: Geçersiz anime bağlantısı.");
+            return;
+        }
+
+        // Resolve /details/<slug> -> first /watch/<epSlug> via hianimes.se/sitemap.xml (works even if animehot.cc DNS is blocked)
+        QNetworkRequest smReq(QUrl("https://hianimes.se/sitemap.xml"));
+        smReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        smReq.setRawHeader("Referer", "https://hianimes.se/");
+        smReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+        QNetworkReply *reply = m_netManager.get(smReq);
+        reply->ignoreSslErrors();
+        m_currentReply = reply;
+
+        connect(reply, &QNetworkReply::finished, this, [this, reply, detailSlug]() {
+            if (m_currentReply == reply) m_currentReply = nullptr;
+            int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            QByteArray data = reply->readAll();
+            reply->deleteLater();
+
+            if (statusCode != 200 || data.isEmpty()) {
+                m_isAnalyzing = false;
+                emit analyzingChanged();
+                emit analysisError(QString("HiAnime: Bölüm listesi alınamadı (HTTP %1).").arg(statusCode));
+                return;
+            }
+
+            QString xml = QString::fromUtf8(data);
+            static const QRegularExpression locRe(R"(<loc>([^<]+)</loc>)", QRegularExpression::CaseInsensitiveOption);
+            QStringList locs;
+            auto it = locRe.globalMatch(xml);
+            while (it.hasNext()) {
+                locs.append(decodeHtmlEntitiesBasic(it.next().captured(1)));
+            }
+
+            QString targetLower = detailSlug.toLower();
+            QString watchUrl;
+            for (int i = 0; i < locs.size(); ++i) {
+                QString locDecoded = QUrl::fromPercentEncoding(locs.at(i).toUtf8());
+                if (locDecoded.contains("/details/", Qt::CaseInsensitive)) {
+                    QString slugPart = locDecoded.section("/details/", 1).section('/', 0, 0).toLower();
+                    if (slugPart == targetLower) {
+                        if (i + 1 < locs.size() && locs.at(i + 1).contains("/watch/", Qt::CaseInsensitive)) {
+                            watchUrl = locs.at(i + 1);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (watchUrl.isEmpty()) {
+                // Fallback match by normalized alphanumeric prefix before the 6-char trailing ID
+                QString basePrefix = targetLower;
+                static const QRegularExpression suffixIdRe(R"(-[a-z0-9]{6}$)");
+                basePrefix.remove(suffixIdRe);
+                basePrefix.remove(QRegularExpression(R"([^a-z0-9\-])"));
+                if (!basePrefix.isEmpty()) {
+                    for (const QString &loc : locs) {
+                        if (loc.contains("/watch/" + basePrefix + "-episode-1-", Qt::CaseInsensitive)) {
+                            watchUrl = loc;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (watchUrl.isEmpty()) {
+                m_isAnalyzing = false;
+                emit analyzingChanged();
+                emit analysisError("HiAnime: Bu anime için izleme sayfası bulunamadı. Lütfen doğrudan bölüm (/watch/...) bağlantısını deneyin.");
+                return;
+            }
+
+            startHianimesResolve(QUrl(watchUrl));
+        });
+        return;
+    }
+
+    static const QRegularExpression watchRe(R"(hianimes\.[a-z]+/watch/([^/?#]+))", QRegularExpression::CaseInsensitiveOption);
+    auto mWatch = watchRe.match(urlStr);
+    if (!mWatch.hasMatch()) {
+        m_isAnalyzing = false;
+        emit analyzingChanged();
+        emit analysisError("HiAnime: Lütfen bir anime (/details/...) veya bölüm (/watch/...) bağlantısı girin.");
+        return;
+    }
+
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    request.setRawHeader("Referer", "https://hianimes.se/");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, epSlug = mWatch.captured(1)]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString html = QString::fromUtf8(reply->readAll());
+        reply->deleteLater();
+
+        if (statusCode != 200 || html.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError(QString("HiAnime: Bölüm sayfası yüklenemedi (HTTP %1).").arg(statusCode));
+            return;
+        }
+
+        QJsonObject initObj = extractHianimesInitialDetails(html);
+        QJsonObject epObj = initObj.value("episode").toObject();
+        QJsonObject animeObj = initObj.value("anime").toObject();
+
+        if (epObj.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("HiAnime: Bölüm akış verisi bulunamadı.");
+            return;
+        }
+
+        QString animeTitle = animeObj.value("title").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = animeObj.value("Japanese").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = epObj.value("title").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = epSlug;
+
+        QString poster = animeObj.value("image").toString().trimmed();
+        int malId = animeObj.value("mal_id").toInt(0);
+        int totalEps = animeObj.value("totalEpisodes").toInt(0);
+        int epNum = epObj.value("episodeNumber").toInt(1);
+        if (epNum <= 0) epNum = 1;
+
+        QJsonObject linkObj = epObj.value("link").toObject();
+        QJsonArray subArr = linkObj.value("sub").toArray();
+        QJsonArray dubArr = linkObj.value("dub").toArray();
+
+        QStringList zokoCandidates;
+        QStringList otherCandidates;
+        auto collectLinks = [&](const QJsonArray &arr) {
+            for (const QJsonValue &v : arr) {
+                QString u = v.toString().trimmed();
+                if (u.isEmpty()) continue;
+                if (u.contains("zokoanime.video/stream/", Qt::CaseInsensitive)) {
+                    if (!zokoCandidates.contains(u)) zokoCandidates.append(u);
+                } else {
+                    if (!otherCandidates.contains(u)) otherCandidates.append(u);
+                }
+            }
+        };
+        collectLinks(subArr);
+        collectLinks(dubArr);
+
+        if (m_pendingEpisodes.isEmpty() && malId > 0 && totalEps > 1) {
+            QString audioType = !subArr.isEmpty() ? "sub" : "dub";
+            QVariantList epList;
+            for (int ep = 1; ep <= totalEps; ++ep) {
+                QVariantMap map;
+                map["season"] = 1;
+                map["episode"] = ep;
+                map["title"] = QString("%1 - S01E%2").arg(animeTitle).arg(ep, 2, 10, QChar('0'));
+                map["label"] = QString("Episode %1").arg(ep);
+                map["url"] = QString("https://zokoanime.video/stream/mal/%1/%2/%3").arg(malId).arg(ep).arg(audioType);
+                map["isDirect"] = false;
+                map["referer"] = "https://zokoanime.video/";
+                epList.append(map);
+            }
+            m_pendingEpisodes = epList;
+        }
+
+        QString formattedTitle = QString("%1 - S01E%2").arg(animeTitle).arg(epNum, 2, 10, QChar('0'));
+        QStringList allCandidates = zokoCandidates + otherCandidates;
+        if (allCandidates.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("HiAnime: Bu bölüm için aktif video sunucusu bulunamadı.");
+            return;
+        }
+
+        QString firstUrl = allCandidates.first();
+        QStringList rest = allCandidates.mid(1);
+        if (firstUrl.contains("zokoanime.video/stream/", Qt::CaseInsensitive)) {
+            resolveZokoAnimeStream(firstUrl, formattedTitle, poster, rest);
+        } else {
+            m_overrideTitle = formattedTitle;
+            m_overrideAuthor = "HiAnime";
+            m_overrideThumb = poster;
+            m_pageReferer = "https://hianimes.se/";
+            startYtDlpProbe(firstUrl);
+        }
+    });
+}
+
+void UrlAnalyzer::resolveZokoAnimeStream(const QString &zokoUrl, const QString &title, const QString &poster, const QStringList &fallbackLinks) {
+    QNetworkRequest request((QUrl(zokoUrl)));
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    request.setRawHeader("Referer", "https://hianimes.se/");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, title, poster, fallbackLinks]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString html = QString::fromUtf8(reply->readAll());
+        reply->deleteLater();
+
+        if (statusCode == 200 && !html.isEmpty()) {
+            static const QRegularExpression pRe(R"raw(window\.__P\s*=\s*"([^"]+)")raw");
+            auto m = pRe.match(html);
+            if (m.hasMatch()) {
+                QJsonObject payload = deobfuscateZokoPayload(m.captured(1));
+                QString streamUrl = payload.value("src").toString().trimmed();
+                if (streamUrl.isEmpty()) {
+                    streamUrl = payload.value("backup_src").toString().trimmed();
+                }
+
+                if (!streamUrl.isEmpty()) {
+                    m_isAnalyzing = false;
+                    emit analyzingChanged();
+
+                    if (m_currentInfo) {
+                        m_currentInfo->deleteLater();
+                    }
+                    m_currentInfo = new MediaInfo(this);
+                    m_currentInfo->setUrl(streamUrl);
+                    m_currentInfo->setTitle(title);
+                    m_currentInfo->setAuthor("HiAnime (ZokoAnime HLS)");
+                    QString finalPoster = !poster.isEmpty() ? poster : payload.value("poster").toString().trimmed();
+                    m_currentInfo->setThumbnailUrl(finalPoster);
+                    m_currentInfo->setIsDirectFile(false);
+                    m_currentInfo->setReferer("https://zokoanime.video/");
+                    m_currentInfo->setMaxHeight(1080);
+                    m_currentInfo->setAvailableHeights({1080, 720, 360});
+
+                    populateWebStreamOptions(m_currentInfo);
+                    if (m_pendingEpisodes.size() > 1) {
+                        m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+                    }
+
+                    emit mediaInfoChanged();
+                    emit analysisSuccess(m_currentInfo);
+                    return;
+                }
+            }
+        }
+
+        if (!fallbackLinks.isEmpty()) {
+            QString nextUrl = fallbackLinks.first();
+            QStringList rest = fallbackLinks.mid(1);
+            if (nextUrl.contains("zokoanime.video/stream/", Qt::CaseInsensitive)) {
+                resolveZokoAnimeStream(nextUrl, title, poster, rest);
+                return;
+            }
+        }
+
+        m_isAnalyzing = false;
+        emit analyzingChanged();
+        emit analysisError(QString("HiAnime: Video akışı çözümlenemedi (HTTP %1).").arg(statusCode));
+    });
+}
+
+void UrlAnalyzer::startTurkanimeResolve(const QUrl &url) {
+    m_pageReferer = "https://turkanime.to/";
+    m_pendingEpisodes.clear();
+    QString urlStr = url.toString().trimmed();
+
+    if (urlStr.contains("/video/", Qt::CaseInsensitive)) {
+        fetchTurkanimeVideoPage(url);
+        return;
+    }
+
+    if (!urlStr.contains("/anime/", Qt::CaseInsensitive) || urlStr.contains("/anime/sezon/", Qt::CaseInsensitive)) {
+        m_isAnalyzing = false;
+        emit analyzingChanged();
+        emit analysisError("TürkAnime TV: Lütfen bir anime (/anime/...) veya bölüm (/video/...) bağlantısı girin.");
+        return;
+    }
+
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    request.setRawHeader("Referer", "https://turkanime.to/");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString html = QString::fromUtf8(reply->readAll());
+        reply->deleteLater();
+
+        if (statusCode != 200 || html.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError(QString("TürkAnime TV: Anime sayfası yüklenemedi (HTTP %1).").arg(statusCode));
+            return;
+        }
+
+        QString animeTitle;
+        static const QRegularExpression h1Re(R"(<h1[^>]*class=["'][^"']*panel-title[^"']*["'][^>]*>([\s\S]*?)</h1>)", QRegularExpression::CaseInsensitiveOption);
+        auto mH1 = h1Re.match(html);
+        if (mH1.hasMatch()) {
+            QString rawH1 = mH1.captured(1);
+            rawH1.remove(QRegularExpression(R"(<[^>]+>)"));
+            animeTitle = decodeHtmlEntitiesBasic(rawH1);
+        }
+        if (animeTitle.isEmpty()) {
+            static const QRegularExpression ogTitleRe(R"(property=["']og:title["']\s+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
+            auto mOg = ogTitleRe.match(html);
+            if (mOg.hasMatch()) {
+                animeTitle = decodeHtmlEntitiesBasic(mOg.captured(1)).section('|', 0, 0).trimmed();
+                if (animeTitle.endsWith(" izle", Qt::CaseInsensitive)) animeTitle.chop(5);
+            }
+        }
+
+        QString poster;
+        static const QRegularExpression afisRe(R"(<img[^>]*class=["'][^"']*anime-detay-afis-gorsel[^"']*["'][^>]*src=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
+        auto mAfis = afisRe.match(html);
+        if (mAfis.hasMatch()) {
+            poster = decodeHtmlEntitiesBasic(mAfis.captured(1));
+        }
+        if (poster.isEmpty()) {
+            static const QRegularExpression ogImgRe(R"(property=["']og:image["']\s+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
+            auto mImg = ogImgRe.match(html);
+            if (mImg.hasMatch()) poster = decodeHtmlEntitiesBasic(mImg.captured(1));
+        }
+
+        m_pendingEpisodes = parseTurkanimeEpisodeList(html, animeTitle);
+        QString firstVideoUrl;
+        if (!m_pendingEpisodes.isEmpty()) {
+            firstVideoUrl = m_pendingEpisodes.first().toMap().value("url").toString().trimmed();
+        }
+        if (firstVideoUrl.isEmpty()) {
+            static const QRegularExpression devamRe(R"(<a\s+href=["'](https?://(?:www\.)?turkanime\.to/video/[^"']+)["'][^>]*class=["'][^"']*izle-devam[^"']*["'])", QRegularExpression::CaseInsensitiveOption);
+            auto mDev = devamRe.match(html);
+            if (mDev.hasMatch()) firstVideoUrl = decodeHtmlEntitiesBasic(mDev.captured(1));
+        }
+
+        if (firstVideoUrl.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("TürkAnime TV: Bu anime için henüz bölüm eklenmemiş.");
+            return;
+        }
+
+        fetchTurkanimeVideoPage(QUrl(firstVideoUrl), animeTitle, poster);
+    });
+}
+
+void UrlAnalyzer::fetchTurkanimeVideoPage(const QUrl &videoUrl, const QString &fallbackAnimeTitle, const QString &fallbackPoster) {
+    QNetworkRequest request(videoUrl);
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    request.setRawHeader("Referer", "https://turkanime.to/");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, videoUrl, fallbackAnimeTitle, fallbackPoster]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString html = QString::fromUtf8(reply->readAll());
+        reply->deleteLater();
+
+        if (statusCode != 200 || html.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError(QString("TürkAnime TV: Bölüm sayfası yüklenemedi (HTTP %1).").arg(statusCode));
+            return;
+        }
+
+        QString animeTitle = fallbackAnimeTitle;
+        static const QRegularExpression yolAdRe(R"(<span\s+class=["']izle-yol-ad["']>([^<]+)</span>)", QRegularExpression::CaseInsensitiveOption);
+        auto mYolAd = yolAdRe.match(html);
+        if (animeTitle.isEmpty() && mYolAd.hasMatch()) {
+            animeTitle = decodeHtmlEntitiesBasic(mYolAd.captured(1));
+        }
+
+        QString epPart;
+        static const QRegularExpression yolBolumRe(R"(<span\s+class=["']izle-yol-bolum["']>([^<]+)</span>)", QRegularExpression::CaseInsensitiveOption);
+        auto mYolBolum = yolBolumRe.match(html);
+        if (mYolBolum.hasMatch()) {
+            epPart = decodeHtmlEntitiesBasic(mYolBolum.captured(1));
+        }
+
+        QString poster = fallbackPoster;
+        if (poster.isEmpty()) {
+            static const QRegularExpression ogImgRe(R"(property=["']og:image["']\s+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
+            auto mImg = ogImgRe.match(html);
+            if (mImg.hasMatch()) poster = decodeHtmlEntitiesBasic(mImg.captured(1));
+        }
+
+        if (m_pendingEpisodes.isEmpty()) {
+            m_pendingEpisodes = parseTurkanimeEpisodeList(html, animeTitle);
+        }
+
+        QString formattedTitle = animeTitle;
+        if (!epPart.isEmpty()) {
+            static const QRegularExpression epNumRe(R"((\d+))");
+            auto nm = epNumRe.match(epPart);
+            if (nm.hasMatch()) {
+                int epNum = nm.captured(1).toInt();
+                formattedTitle = QString("%1 - S01E%2 - %3")
+                    .arg(animeTitle.isEmpty() ? QString("TürkAnime") : animeTitle)
+                    .arg(epNum, 2, 10, QChar('0'))
+                    .arg(epPart);
+            } else if (!formattedTitle.isEmpty()) {
+                formattedTitle += " - " + epPart;
+            } else {
+                formattedTitle = epPart;
+            }
+        }
+        if (formattedTitle.isEmpty()) {
+            formattedTitle = "TürkAnime Bölüm";
+        }
+
+        struct SourceBtn {
+            QString url;
+            int score;
+        };
+        QList<SourceBtn> candidates;
+        QSet<QString> seenSources;
+
+        static const QRegularExpression btnRe(R"(data-source=["']([^"']+)["'][^>]*>([\s\S]*?)</button>)", QRegularExpression::CaseInsensitiveOption);
+        auto it = btnRe.globalMatch(html);
+        while (it.hasNext()) {
+            auto m = it.next();
+            QString srcUrl = decodeHtmlEntitiesBasic(m.captured(1));
+            if (srcUrl.isEmpty() || seenSources.contains(srcUrl)) continue;
+            seenSources.insert(srcUrl);
+
+            QString btnText = m.captured(2);
+            btnText.remove(QRegularExpression(R"(<[^>]+>)"));
+            candidates.append({srcUrl, scoreTurkanimeHostLabel(decodeHtmlEntitiesBasic(btnText))});
+        }
+
+        if (candidates.isEmpty()) {
+            static const QRegularExpression frameRe(R"(<div\s+class=["']video-frame["'][\s\S]*?<iframe[^>]+src=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
+            auto mf = frameRe.match(html);
+            if (mf.hasMatch()) {
+                QString srcUrl = decodeHtmlEntitiesBasic(mf.captured(1));
+                if (!srcUrl.isEmpty()) {
+                    candidates.append({srcUrl, 4});
+                }
+            }
+        }
+
+        std::stable_sort(candidates.begin(), candidates.end(), [](const SourceBtn &a, const SourceBtn &b) {
+            return a.score < b.score;
+        });
+
+        QStringList sortedUrls;
+        for (const SourceBtn &c : candidates) {
+            if (c.score < 99 || candidates.size() == 1) {
+                sortedUrls.append(c.url);
+            }
+        }
+
+        if (sortedUrls.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("TürkAnime TV: Bu bölüm için oynatılabilir kaynak bulunamadı.");
+            return;
+        }
+
+        resolveTurkanimeEmbeds(sortedUrls, videoUrl, formattedTitle, poster);
+    });
+}
+
+void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUrl &videoPageUrl, const QString &formattedTitle, const QString &poster) {
+    if (embedUrls.isEmpty()) {
+        m_isAnalyzing = false;
+        emit analyzingChanged();
+        emit analysisError("TürkAnime TV: Bu bölümdeki video kaynakları çözümlenemedi.");
+        return;
+    }
+
+    QString currentEmbed = embedUrls.first();
+    QStringList remaining = embedUrls.mid(1);
+
+    QNetworkRequest request((QUrl(currentEmbed)));
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    request.setRawHeader("Referer", videoPageUrl.toString().toUtf8());
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, remaining, videoPageUrl, formattedTitle, poster]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString html = QString::fromUtf8(reply->readAll());
+        reply->deleteLater();
+
+        if (statusCode != 200 || html.isEmpty()) {
+            resolveTurkanimeEmbeds(remaining, videoPageUrl, formattedTitle, poster);
+            return;
+        }
+
+        static const QRegularExpression iframeRe(R"(<iframe[^>]+(?:data-src|src)=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
+        auto m = iframeRe.match(html);
+        QString realUrl = m.hasMatch() ? decodeHtmlEntitiesBasic(m.captured(1)) : QString();
+        if (realUrl.startsWith("//")) realUrl = "https:" + realUrl;
+
+        if (realUrl.isEmpty() || realUrl.contains("media.cm/", Qt::CaseInsensitive)) {
+            resolveTurkanimeEmbeds(remaining, videoPageUrl, formattedTitle, poster);
+            return;
+        }
+
+        // 1. Tau Video direct API
+        static const QRegularExpression tauRe(R"(tau-video\.xyz/embed/([a-f0-9]{24}))", QRegularExpression::CaseInsensitiveOption);
+        auto mTau = tauRe.match(realUrl);
+        if (mTau.hasMatch()) {
+            startTauVideoResolve(mTau.captured(1), formattedTitle, 0, 0, "", poster, {}, m_pendingEpisodes);
+            return;
+        }
+
+        // 2. Sibnet direct MP4 extraction
+        if (realUrl.contains("sibnet.ru/", Qt::CaseInsensitive)) {
+            QNetworkRequest sibReq((QUrl(realUrl)));
+            sibReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            sibReq.setRawHeader("Referer", "https://turkanime.to/");
+            sibReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            QNetworkReply *sibReply = m_netManager.get(sibReq);
+            sibReply->ignoreSslErrors();
+            m_currentReply = sibReply;
+
+            connect(sibReply, &QNetworkReply::finished, this, [this, sibReply, remaining, videoPageUrl, formattedTitle, poster]() {
+                if (m_currentReply == sibReply) m_currentReply = nullptr;
+                QString sibHtml = QString::fromUtf8(sibReply->readAll());
+                sibReply->deleteLater();
+
+                static const QRegularExpression sibSrcRe(R"(src\s*:\s*["'](/v/[^"']+\.mp4[^"']*)["'])", QRegularExpression::CaseInsensitiveOption);
+                auto ms = sibSrcRe.match(sibHtml);
+                if (ms.hasMatch()) {
+                    QString mp4Url = "https://video.sibnet.ru" + ms.captured(1).trimmed();
+                    m_isAnalyzing = false;
+                    emit analyzingChanged();
+                    if (m_currentInfo) m_currentInfo->deleteLater();
+                    m_currentInfo = new MediaInfo(this);
+                    m_currentInfo->setUrl(mp4Url);
+                    m_currentInfo->setTitle(formattedTitle);
+                    m_currentInfo->setAuthor("TürkAnime TV (Sibnet)");
+                    m_currentInfo->setThumbnailUrl(poster);
+                    m_currentInfo->setIsDirectFile(true);
+                    m_currentInfo->setReferer("https://video.sibnet.ru/");
+                    populateDirectFileOptions(m_currentInfo, 0, "video/mp4", formattedTitle + ".mp4");
+                    if (m_pendingEpisodes.size() > 1) m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+                    emit mediaInfoChanged();
+                    emit analysisSuccess(m_currentInfo);
+                    return;
+                }
+                resolveTurkanimeEmbeds(remaining, videoPageUrl, formattedTitle, poster);
+            });
+            return;
+        }
+
+        // 3. YourUpload direct MP4 extraction
+        if (realUrl.contains("yourupload.com/", Qt::CaseInsensitive)) {
+            QNetworkRequest yuReq((QUrl(realUrl)));
+            yuReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            yuReq.setRawHeader("Referer", "https://turkanime.to/");
+            yuReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+            QNetworkReply *yuReply = m_netManager.get(yuReq);
+            yuReply->ignoreSslErrors();
+            m_currentReply = yuReply;
+
+            connect(yuReply, &QNetworkReply::finished, this, [this, yuReply, remaining, videoPageUrl, formattedTitle, poster]() {
+                if (m_currentReply == yuReply) m_currentReply = nullptr;
+                QString yuHtml = QString::fromUtf8(yuReply->readAll());
+                yuReply->deleteLater();
+
+                static const QRegularExpression yuFileRe(R"((?:property=["']og:video["']\s+content=|file\s*:)\s*["'](https?://[^"']+\.mp4[^"']*)["'])", QRegularExpression::CaseInsensitiveOption);
+                auto my = yuFileRe.match(yuHtml);
+                if (my.hasMatch()) {
+                    QString mp4Url = decodeHtmlEntitiesBasic(my.captured(1));
+                    // Avoid non-standard blocked ports like :8161 when alternative standard-HTTPS mirrors exist
+                    QUrl parsedMp4(mp4Url);
+                    if (parsedMp4.port(443) == 443 || remaining.isEmpty()) {
+                        m_isAnalyzing = false;
+                        emit analyzingChanged();
+                        if (m_currentInfo) m_currentInfo->deleteLater();
+                        m_currentInfo = new MediaInfo(this);
+                        m_currentInfo->setUrl(mp4Url);
+                        m_currentInfo->setTitle(formattedTitle);
+                        m_currentInfo->setAuthor("TürkAnime TV (YourUpload)");
+                        m_currentInfo->setThumbnailUrl(poster);
+                        m_currentInfo->setIsDirectFile(true);
+                        m_currentInfo->setReferer("https://www.yourupload.com/");
+                        populateDirectFileOptions(m_currentInfo, 0, "video/mp4", formattedTitle + ".mp4");
+                        if (m_pendingEpisodes.size() > 1) m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+                        emit mediaInfoChanged();
+                        emit analysisSuccess(m_currentInfo);
+                        return;
+                    }
+                }
+                resolveTurkanimeEmbeds(remaining, videoPageUrl, formattedTitle, poster);
+            });
+            return;
+        }
+
+        // 4. Doodstream / PlayMogo
+        if (realUrl.contains("dood", Qt::CaseInsensitive) || realUrl.contains("ds2play.", Qt::CaseInsensitive)) {
+            startPlaymogoResolve(QUrl(realUrl));
+            return;
+        }
+
+        // 5. Probe with yt-dlp (Mail.ru, OK.ru, Sendvid, Videa, Google Drive, VOE, etc.) with automatic rollover to next button
+        m_overrideTitle = formattedTitle;
+        m_overrideAuthor = "TürkAnime TV";
+        m_overrideThumb = poster;
+        m_turkanimeFallbackEmbeds = remaining;
+        m_turkanimeVideoPageUrl = videoPageUrl;
+        m_pageReferer = "https://turkanime.to/";
+        m_ytDlpRetried = false;
+        startYtDlpProbe(realUrl);
+    });
+}
+
 void UrlAnalyzer::startYouTubeOembedProbe(const QUrl &url) {
     QString encodedUrl = QUrl::toPercentEncoding(url.toString());
     QString oembedUrlStr = "https://www.youtube.com/oembed?url=" + encodedUrl + "&format=json";
@@ -3038,6 +3837,9 @@ void UrlAnalyzer::setupStreamMediaInfo(const QString &streamUrl, const QString &
     m_currentInfo->setReferer(!referer.isEmpty() ? referer : m_pageReferer);
 
     populateWebStreamOptions(m_currentInfo);
+    if (m_pendingEpisodes.size() > 1) {
+        m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+    }
 
     emit mediaInfoChanged();
     emit analysisSuccess(m_currentInfo);
@@ -3177,16 +3979,19 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
             }
             m_currentInfo = new MediaInfo(this);
             m_currentInfo->setUrl(m_analyzingUrl);
-            m_currentInfo->setTitle(title);
-            m_currentInfo->setAuthor(author);
+            m_currentInfo->setTitle(!m_overrideTitle.isEmpty() ? m_overrideTitle : title);
+            m_currentInfo->setAuthor(!m_overrideAuthor.isEmpty() ? m_overrideAuthor : author);
             m_currentInfo->setDuration(duration);
-            m_currentInfo->setThumbnailUrl(thumbnail);
+            m_currentInfo->setThumbnailUrl(!m_overrideThumb.isEmpty() ? m_overrideThumb : thumbnail);
             m_currentInfo->setIsDirectFile(false);
             m_currentInfo->setMaxHeight(maxHeight);
             m_currentInfo->setAvailableHeights(detectedHeights);
             m_currentInfo->setReferer(!m_pageReferer.isEmpty() ? m_pageReferer : m_analyzingUrl);
 
             populateWebStreamOptions(m_currentInfo);
+            if (m_pendingEpisodes.size() > 1) {
+                m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+            }
 
             emit mediaInfoChanged();
             emit analysisSuccess(m_currentInfo);
@@ -3200,6 +4005,16 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
         m_isAnalyzing = true;
         emit analyzingChanged();
         startYtDlpProbe(m_analyzingUrl);
+        return;
+    }
+
+    // Automatic rollover to next TurkAnime embed button if current third-party host failed
+    if (!m_turkanimeFallbackEmbeds.isEmpty()) {
+        QStringList nextList = m_turkanimeFallbackEmbeds;
+        m_turkanimeFallbackEmbeds.clear();
+        m_isAnalyzing = true;
+        emit analyzingChanged();
+        resolveTurkanimeEmbeds(nextList, m_turkanimeVideoPageUrl, m_overrideTitle, m_overrideThumb);
         return;
     }
 
