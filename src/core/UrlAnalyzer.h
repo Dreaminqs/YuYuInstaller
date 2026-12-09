@@ -55,6 +55,8 @@ private:
     void startPlaymogoResolve(const QUrl &url);
     void resolveDoodstreamPass(const QUrl &embedUrl, const QString &passPath, const QString &token, const QString &title, const QString &thumb, const QString &authorName = "PlayMogo");
     void startAnimecixResolve(const QUrl &url);
+    void startAniarsivResolve(const QUrl &url);
+    void fetchAniarsivEpisode(const QString &episodeSlug, const QString &fallbackTitle = QString(), const QString &fallbackThumb = QString(), int fallbackSeason = 1);
     void startTauVideoResolve(const QString &tauId, const QString &animeTitle, int season, int episode, const QString &epName, const QString &poster, const QStringList &fallbackEmbeds = {}, const QVariantList &episodeList = {});
     void startWebPageScrape(const QUrl &url);
     void fetchIframeContent(const QUrl &iframeUrl, const QString &title, const QString &thumb, const QString &providerName);

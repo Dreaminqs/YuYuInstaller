@@ -221,6 +221,12 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
         return;
     }
 
+    // 0.05 AniArsiv automated URL resolver
+    if (lower.contains("aniarsiv.com")) {
+        startAniarsivResolve(url);
+        return;
+    }
+
     // 0.1 Tau Video direct embed link
     if (lower.contains("tau-video.xyz/embed/")) {
         QRegularExpression tauRe(R"(tau-video\.xyz/embed/([a-f0-9]{24}))", QRegularExpression::CaseInsensitiveOption);
@@ -1909,6 +1915,363 @@ void UrlAnalyzer::startTauVideoResolve(const QString &tauId, const QString &anim
         m_isAnalyzing = false;
         emit analyzingChanged();
         emit analysisError("Animecix: Video sunucusuna ulaşılamadı (Eduroam / ağ engeli tespit edildi). Lütfen Cloudflare WARP açarak tekrar deneyin.");
+    });
+}
+
+namespace {
+QString cleanAniarsivEpisodeLabel(const QString &rawAd, const QString &animeTitle, int epNum) {
+    QString clean = rawAd.trimmed();
+    if (!animeTitle.isEmpty() && clean.startsWith(animeTitle, Qt::CaseInsensitive)) {
+        clean = clean.mid(animeTitle.length()).trimmed();
+        while (!clean.isEmpty() && (clean.front() == '-' || clean.front() == ':' || clean.front() == QChar(0x2013) || clean.front() == QChar(0x2014))) {
+            clean = clean.mid(1).trimmed();
+        }
+    }
+    return clean.isEmpty() ? QString("%1. Bölüm").arg(epNum) : clean;
+}
+
+int parseAniarsivEpisodeNumber(const QJsonObject &epObj, const QString &epSlug, int fallbackIdx) {
+    int idxVal = epObj.value("index").toInt(0);
+    if (idxVal > 0) return idxVal;
+
+    static const QRegularExpression adNumRe(R"((\d+)\.\s*B[öo]l[üu]m)", QRegularExpression::CaseInsensitiveOption);
+    auto mAd = adNumRe.match(epObj.value("ad").toString());
+    if (mAd.hasMatch()) return mAd.captured(1).toInt();
+
+    static const QRegularExpression slugNumRe(R"(-(\d+)-bolum\b)", QRegularExpression::CaseInsensitiveOption);
+    auto mSlug = slugNumRe.match(epSlug);
+    if (mSlug.hasMatch()) return mSlug.captured(1).toInt();
+
+    return fallbackIdx;
+}
+
+QVariantList buildAniarsivEpisodeList(const QJsonArray &bolumler, const QString &animeTitle, int seasonNum) {
+    QVariantList epList;
+    for (int i = 0; i < bolumler.size(); ++i) {
+        QJsonObject epObj = bolumler.at(i).toObject();
+        QString epSlug = epObj.value("slug").toString().trimmed();
+        if (epSlug.isEmpty()) continue;
+
+        int epNum = parseAniarsivEpisodeNumber(epObj, epSlug, i + 1);
+        QString rawAd = epObj.value("ad").toString().trimmed();
+        QString cleanLabel = cleanAniarsivEpisodeLabel(rawAd, animeTitle, epNum);
+
+        QString epTitle = QString("%1 - S%2E%3")
+            .arg(animeTitle)
+            .arg(seasonNum, 2, 10, QChar('0'))
+            .arg(epNum, 2, 10, QChar('0'));
+        if (!cleanLabel.isEmpty()) {
+            epTitle += " - " + cleanLabel;
+        }
+
+        QVariantMap map;
+        map["season"] = seasonNum;
+        map["episode"] = epNum;
+        map["title"] = epTitle;
+        map["label"] = cleanLabel;
+        map["url"] = QString("https://aniarsiv.com/izle/%1").arg(epSlug);
+        map["isDirect"] = false;
+        map["referer"] = "https://aniarsiv.com/";
+        epList.append(map);
+    }
+    return epList;
+}
+} // namespace
+
+void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
+    m_pageReferer = "https://aniarsiv.com/";
+    m_pendingEpisodes.clear();
+    QString urlStr = url.toString().trimmed();
+
+    static const QRegularExpression epUrlRe(R"(aniarsiv\.com/(?:#/)?izle/([^/?#]+))", QRegularExpression::CaseInsensitiveOption);
+    auto mEp = epUrlRe.match(urlStr);
+    if (mEp.hasMatch()) {
+        QString episodeSlug = QUrl::fromPercentEncoding(mEp.captured(1).toUtf8()).trimmed();
+        if (!episodeSlug.isEmpty()) {
+            fetchAniarsivEpisode(episodeSlug);
+            return;
+        }
+    }
+
+    static const QRegularExpression animeUrlRe(R"(aniarsiv\.com/(?:#/)?anime/([^/?#]+))", QRegularExpression::CaseInsensitiveOption);
+    auto mAnime = animeUrlRe.match(urlStr);
+    if (!mAnime.hasMatch()) {
+        m_isAnalyzing = false;
+        emit analyzingChanged();
+        emit analysisError("AniArşiv: Lütfen bir anime veya bölüm sayfası bağlantısı girin (örn. aniarsiv.com/#/anime/...).");
+        return;
+    }
+
+    QString animeSlug = QUrl::fromPercentEncoding(mAnime.captured(1).toUtf8()).trimmed();
+    QString apiUrl = QString("https://aniarsiv.com/api/anime/%1").arg(QString::fromUtf8(QUrl::toPercentEncoding(animeSlug)));
+
+    QNetworkRequest request((QUrl(apiUrl)));
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "application/json, text/plain, */*");
+    request.setRawHeader("Referer", "https://aniarsiv.com/");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, animeSlug]() {
+        if (m_currentReply == reply) {
+            m_currentReply = nullptr;
+        }
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QByteArray data = reply->readAll();
+        reply->deleteLater();
+
+        if (statusCode != 200 || data.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError(QString("AniArşiv: Anime bilgileri alınamadı (HTTP %1).").arg(statusCode));
+            return;
+        }
+
+        QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (!doc.isObject()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("AniArşiv: Geçersiz yanıt alındı.");
+            return;
+        }
+
+        QJsonObject rootObj = doc.object();
+        if (rootObj.value("is_dmca_blocked").toBool(false)) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("AniArşiv: Bu içerik telif hakkı (DMCA) bildirimi nedeniyle yayından kaldırılmıştır.");
+            return;
+        }
+
+        QString animeTitle = rootObj.value("baslik").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = rootObj.value("ingilizce").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = rootObj.value("romaji").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = animeSlug;
+
+        QString poster = rootObj.value("cover_image").toString().trimmed();
+        if (poster.isEmpty()) {
+            poster = QString("https://aniarsiv.com/api/poster/%1").arg(animeSlug);
+        }
+
+        int seasonNum = rootObj.value("currentSeason").toObject().value("seasonNumber").toInt(1);
+        if (seasonNum <= 0) seasonNum = 1;
+
+        QJsonArray bolumler = rootObj.value("bolumler").toArray();
+        if (bolumler.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("AniArşiv: Bu anime için bölüm kaydı bulunamadı.");
+            return;
+        }
+
+        m_pendingEpisodes = buildAniarsivEpisodeList(bolumler, animeTitle, seasonNum);
+        QString firstEpSlug = bolumler.first().toObject().value("slug").toString().trimmed();
+        if (firstEpSlug.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("AniArşiv: Bölüm bağlantısı okunamadı.");
+            return;
+        }
+
+        fetchAniarsivEpisode(firstEpSlug, animeTitle, poster, seasonNum);
+    });
+}
+
+void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString &fallbackTitle, const QString &fallbackThumb, int fallbackSeason) {
+    QString apiUrl = QString("https://aniarsiv.com/api/bolum/%1").arg(QString::fromUtf8(QUrl::toPercentEncoding(episodeSlug)));
+
+    QNetworkRequest request((QUrl(apiUrl)));
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "application/json, text/plain, */*");
+    request.setRawHeader("Referer", "https://aniarsiv.com/");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+
+    QNetworkReply *reply = m_netManager.get(request);
+    reply->ignoreSslErrors();
+    m_currentReply = reply;
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply, episodeSlug, fallbackTitle, fallbackThumb, fallbackSeason]() {
+        if (m_currentReply == reply) {
+            m_currentReply = nullptr;
+        }
+        int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QByteArray data = reply->readAll();
+        reply->deleteLater();
+
+        if (statusCode != 200 || data.isEmpty()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError(QString("AniArşiv: Bölüm bilgileri alınamadı (HTTP %1).").arg(statusCode));
+            return;
+        }
+
+        QJsonDocument doc = QJsonDocument::fromJson(data);
+        if (!doc.isObject()) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("AniArşiv: Bölüm verisi okunamadı.");
+            return;
+        }
+
+        QJsonObject rootObj = doc.object();
+        QJsonObject animeObj = rootObj.value("anime").toObject();
+        QJsonObject bolumObj = rootObj.value("bolum").toObject();
+
+        if (rootObj.value("is_dmca_blocked").toBool(false) || animeObj.value("is_dmca_blocked").toBool(false)) {
+            m_isAnalyzing = false;
+            emit analyzingChanged();
+            emit analysisError("AniArşiv: Bu bölüm telif hakkı (DMCA) bildirimi nedeniyle yayından kaldırılmıştır.");
+            return;
+        }
+
+        QString animeTitle = animeObj.value("baslik").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = fallbackTitle;
+        if (animeTitle.isEmpty()) animeTitle = animeObj.value("ingilizce").toString().trimmed();
+        if (animeTitle.isEmpty()) animeTitle = episodeSlug;
+
+        QString animeSlug = animeObj.value("slug").toString().trimmed();
+        QString poster = animeObj.value("cover_image").toString().trimmed();
+        if (poster.isEmpty()) poster = fallbackThumb;
+        if (poster.isEmpty() && !animeSlug.isEmpty()) {
+            poster = QString("https://aniarsiv.com/api/poster/%1").arg(animeSlug);
+        }
+
+        int seasonNum = rootObj.value("currentSeason").toObject().value("seasonNumber").toInt(fallbackSeason > 0 ? fallbackSeason : 1);
+        if (seasonNum <= 0) seasonNum = 1;
+
+        int epNum = parseAniarsivEpisodeNumber(bolumObj, episodeSlug, 1);
+        QString rawEpName = bolumObj.value("ad").toString().trimmed();
+        QString cleanEpName = cleanAniarsivEpisodeLabel(rawEpName, animeTitle, epNum);
+
+        if (m_pendingEpisodes.isEmpty()) {
+            QJsonArray allEps = rootObj.value("all_bolumler").toArray();
+            if (!allEps.isEmpty()) {
+                m_pendingEpisodes = buildAniarsivEpisodeList(allEps, animeTitle, seasonNum);
+            }
+        }
+
+        QString formattedTitle = QString("%1 - S%2E%3")
+            .arg(animeTitle)
+            .arg(seasonNum, 2, 10, QChar('0'))
+            .arg(epNum, 2, 10, QChar('0'));
+        if (!cleanEpName.isEmpty()) {
+            formattedTitle += " - " + cleanEpName;
+        }
+
+        // 1. Prefer AniArsiv's direct 1080p CDN MP4 stream when valid and not a short placeholder
+        QJsonObject cdnObj = rootObj.value("cdn_video").toObject();
+        if (!cdnObj.isEmpty()) {
+            QString cdnUrl = cdnObj.value("video_url").toString().trimmed();
+            if (cdnUrl.isEmpty() && !cdnObj.value("id").toString().trimmed().isEmpty()) {
+                cdnUrl = QString("https://cdn.animearsiv.org/video/%1.mp4").arg(cdnObj.value("id").toString().trimmed());
+            }
+            bool isShort = cdnObj.value("is_short").toBool(false);
+            double durSec = cdnObj.value("duration").toDouble(0);
+            qint64 sizeBytes = cdnObj.value("size").toInteger(0);
+            int height = cdnObj.value("height").toInt(1080);
+
+            if (!cdnUrl.isEmpty() && !isShort && (durSec <= 0 || durSec > 6.0) && (sizeBytes <= 0 || sizeBytes > 500000)) {
+                m_isAnalyzing = false;
+                emit analyzingChanged();
+
+                if (m_currentInfo) {
+                    m_currentInfo->deleteLater();
+                }
+                m_currentInfo = new MediaInfo(this);
+                m_currentInfo->setUrl(cdnUrl);
+                m_currentInfo->setTitle(formattedTitle);
+                m_currentInfo->setAuthor("AniArşiv (Özel Sunucu CDN)");
+                m_currentInfo->setThumbnailUrl(poster);
+                m_currentInfo->setIsDirectFile(true);
+                m_currentInfo->setReferer("https://aniarsiv.com/");
+                if (height > 0) {
+                    m_currentInfo->setMaxHeight(height);
+                    m_currentInfo->setAvailableHeights({height});
+                }
+                if (durSec > 0) {
+                    int m = static_cast<int>(durSec) / 60;
+                    int s = static_cast<int>(durSec) % 60;
+                    m_currentInfo->setDuration(QString("%1:%2").arg(m, 2, 10, QChar('0')).arg(s, 2, 10, QChar('0')));
+                }
+
+                populateDirectFileOptions(m_currentInfo, sizeBytes, "video/mp4", formattedTitle + ".mp4");
+                if (m_pendingEpisodes.size() > 1) {
+                    m_currentInfo->setAvailableEpisodes(m_pendingEpisodes);
+                }
+
+                emit mediaInfoChanged();
+                emit analysisSuccess(m_currentInfo);
+                return;
+            }
+        }
+
+        // 2. Fallback to Tau Video and embed mirrors from links[]
+        QStringList tauIds;
+        QStringList tauFallbackUrls;
+        QStringList primaryFallbacks;
+        QStringList driveFallbacks;
+        static const QRegularExpression tauEmbedRe(R"(tau-video\.xyz/embed/([a-f0-9]{24}))", QRegularExpression::CaseInsensitiveOption);
+
+        QJsonArray links = rootObj.value("links").toArray();
+        for (const QJsonValue &lVal : links) {
+            QJsonObject lObj = lVal.toObject();
+            QString embedUrl = lObj.value("url").toString().trimmed();
+            if (embedUrl.isEmpty()) embedUrl = lObj.value("raw_deger").toString().trimmed();
+            if (embedUrl.isEmpty()) continue;
+
+            // anizmplayer embeds enforce external domain locks per AniArsiv player logic
+            if (embedUrl.contains("anizmplayer.com", Qt::CaseInsensitive) || embedUrl.contains("anizm.net", Qt::CaseInsensitive)) {
+                continue;
+            }
+
+            auto mTau = tauEmbedRe.match(embedUrl);
+            if (mTau.hasMatch()) {
+                QString tid = mTau.captured(1);
+                if (!tauIds.contains(tid)) {
+                    tauIds.append(tid);
+                    if (tauIds.size() > 1) {
+                        tauFallbackUrls.append(embedUrl);
+                    }
+                }
+                continue;
+            }
+
+            if (embedUrl.contains("ok.ru") || embedUrl.contains("voe.sx") || embedUrl.contains("my.mail.ru") ||
+                embedUrl.contains("dailymotion.com") || embedUrl.contains("mp4upload") || embedUrl.contains("sendvid") ||
+                embedUrl.contains("uqload") || embedUrl.contains("dood") || embedUrl.contains("sibnet.ru")) {
+                if (!primaryFallbacks.contains(embedUrl)) {
+                    primaryFallbacks.append(embedUrl);
+                }
+            } else if (embedUrl.contains("drive.google.com") || embedUrl.contains("docs.google.com")) {
+                if (!driveFallbacks.contains(embedUrl)) {
+                    driveFallbacks.append(embedUrl);
+                }
+            }
+        }
+
+        QStringList combinedFallbacks = tauFallbackUrls + primaryFallbacks + driveFallbacks;
+        if (!tauIds.isEmpty()) {
+            startTauVideoResolve(tauIds.first(), animeTitle, seasonNum, epNum, cleanEpName, poster, combinedFallbacks, m_pendingEpisodes);
+            return;
+        }
+
+        if (!combinedFallbacks.isEmpty()) {
+            QString firstFallback = combinedFallbacks.first();
+            m_analyzingUrl = firstFallback;
+            if (firstFallback.contains("dood", Qt::CaseInsensitive)) {
+                startPlaymogoResolve(QUrl(firstFallback));
+            } else {
+                startYtDlpProbe(firstFallback);
+            }
+            return;
+        }
+
+        m_isAnalyzing = false;
+        emit analyzingChanged();
+        emit analysisError("AniArşiv: Bu bölüm için indirilebilir video kaynağı bulunamadı.");
     });
 }
 
