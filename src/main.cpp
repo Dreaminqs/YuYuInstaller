@@ -2,9 +2,11 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <windowsx.h>
 #include <dwmapi.h>
 #endif
 
+#include <QAbstractNativeEventFilter>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -32,6 +34,115 @@ void consoleHandler(QtMsgType type, const QMessageLogContext &context, const QSt
     std::cout.flush();
 }
 
+#ifdef _WIN32
+class FramelessSnapEventFilter : public QAbstractNativeEventFilter {
+public:
+    HWND targetHwnd = nullptr;
+    QQuickWindow *win = nullptr;
+    TrayManager *tray = nullptr;
+
+    bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result) override {
+        if (!targetHwnd || eventType != "windows_generic_MSG") return false;
+        auto *msg = static_cast<MSG *>(message);
+        if (!msg || msg->hwnd != targetHwnd) return false;
+
+        switch (msg->message) {
+        case WM_NCCALCSIZE: {
+            if (msg->wParam == TRUE) {
+                auto *ncp = reinterpret_cast<NCCALCSIZE_PARAMS *>(msg->lParam);
+                if (IsZoomed(targetHwnd)) {
+                    HMONITOR hMon = MonitorFromWindow(targetHwnd, MONITOR_DEFAULTTONEAREST);
+                    MONITORINFO mi{};
+                    mi.cbSize = sizeof(MONITORINFO);
+                    if (hMon && GetMonitorInfoW(hMon, &mi)) {
+                        ncp->rgrc[0] = mi.rcWork;
+                    }
+                }
+            }
+            if (result) *result = 0;
+            return true;
+        }
+
+        case WM_NCACTIVATE: {
+            if (result) *result = DefWindowProcW(msg->hwnd, msg->message, msg->wParam, -1);
+            return true;
+        }
+
+        case WM_GETMINMAXINFO: {
+            auto *mmi = reinterpret_cast<MINMAXINFO *>(msg->lParam);
+            HMONITOR hMon = MonitorFromWindow(targetHwnd, MONITOR_DEFAULTTONEAREST);
+            MONITORINFO mi{};
+            mi.cbSize = sizeof(MONITORINFO);
+            if (hMon && GetMonitorInfoW(hMon, &mi)) {
+                mmi->ptMaxPosition.x = mi.rcWork.left - mi.rcMonitor.left;
+                mmi->ptMaxPosition.y = mi.rcWork.top - mi.rcMonitor.top;
+                mmi->ptMaxSize.x = mi.rcWork.right - mi.rcWork.left;
+                mmi->ptMaxSize.y = mi.rcWork.bottom - mi.rcWork.top;
+            }
+            const double dpr = win ? win->devicePixelRatio() : 1.0;
+            mmi->ptMinTrackSize.x = static_cast<LONG>(840 * dpr);
+            mmi->ptMinTrackSize.y = static_cast<LONG>(560 * dpr);
+            if (result) *result = 0;
+            return true;
+        }
+
+        case WM_NCHITTEST: {
+            POINT pt = { GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam) };
+            ScreenToClient(targetHwnd, &pt);
+
+            RECT rc{};
+            GetClientRect(targetHwnd, &rc);
+            const int w = rc.right - rc.left;
+            const int h = rc.bottom - rc.top;
+            const double dpr = win ? win->devicePixelRatio() : 1.0;
+
+            const bool zoomed = (IsZoomed(targetHwnd) != FALSE);
+            const int border = zoomed ? 0 : static_cast<int>(6 * dpr);
+            const int titleBarH = static_cast<int>(32 * dpr);
+            const int rightButtonsW = static_cast<int>(138 * dpr); // 3 x 46px
+
+            if (!zoomed) {
+                const bool onLeft   = (pt.x >= 0 && pt.x < border);
+                const bool onRight  = (pt.x <= w && pt.x > w - border);
+                const bool onTop    = (pt.y >= 0 && pt.y < border);
+                const bool onBottom = (pt.y <= h && pt.y > h - border);
+
+                if (onTop && onLeft)     { if (result) *result = HTTOPLEFT;     return true; }
+                if (onTop && onRight)    { if (result) *result = HTTOPRIGHT;    return true; }
+                if (onBottom && onLeft)  { if (result) *result = HTBOTTOMLEFT;  return true; }
+                if (onBottom && onRight) { if (result) *result = HTBOTTOMRIGHT; return true; }
+                if (onLeft)              { if (result) *result = HTLEFT;        return true; }
+                if (onRight)             { if (result) *result = HTRIGHT;       return true; }
+                if (onTop)               { if (result) *result = HTTOP;         return true; }
+                if (onBottom)            { if (result) *result = HTBOTTOM;      return true; }
+            }
+
+            if (pt.y >= border && pt.y < titleBarH && pt.x >= border && pt.x < (w - rightButtonsW)) {
+                if (result) *result = HTCAPTION;
+                return true;
+            }
+
+            if (result) *result = HTCLIENT;
+            return true;
+        }
+
+        case WM_SIZE: {
+            if (msg->wParam == SIZE_MAXIMIZED || msg->wParam == SIZE_RESTORED) {
+                const bool maxNow = (msg->wParam == SIZE_MAXIMIZED) || (IsZoomed(targetHwnd) != FALSE);
+                if (tray) {
+                    tray->syncNativeZoomState(maxNow);
+                }
+            }
+            break;
+        }
+        default:
+            break;
+        }
+        return false;
+    }
+};
+#endif
+
 int main(int argc, char *argv[]) {
     qInstallMessageHandler(consoleHandler);
 
@@ -43,7 +154,7 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("YuYuInstaller");
     app.setOrganizationName("YuYuDev");
-    app.setApplicationVersion("1.2.9");
+    app.setApplicationVersion("1.3.0");
 
     QFont defaultFont("Segoe UI", 10);
     defaultFont.setStyleHint(QFont::SansSerif);
@@ -121,8 +232,12 @@ int main(int argc, char *argv[]) {
     // Load Main QML resource path
     const QUrl url(u"qrc:/qt/qml/YuYuInstaller/qml/Main.qml"_qs);
 
+#ifdef _WIN32
+    static FramelessSnapEventFilter snapFilter;
+#endif
+
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
-                     &app, [&app, url, appIcon](QObject *obj, const QUrl &objUrl) {
+                     &app, [&app, &trayManager, url, appIcon](QObject *obj, const QUrl &objUrl) {
         if (!obj && url == objUrl) {
             std::cerr << ">>> [FATAL] Failed to load root QML object: " << objUrl.toString().toStdString() << std::endl;
             std::cerr.flush();
@@ -131,14 +246,35 @@ int main(int argc, char *argv[]) {
 #ifdef _WIN32
             HWND hwnd = reinterpret_cast<HWND>(win->winId());
             if (hwnd) {
+                snapFilter.targetHwnd = hwnd;
+                snapFilter.win = win;
+                snapFilter.tray = &trayManager;
+                app.installNativeEventFilter(&snapFilter);
+
+                RECT initRc{};
+                GetWindowRect(hwnd, &initRc);
+                const int initW = initRc.right - initRc.left;
+                const int initH = initRc.bottom - initRc.top;
+
+                // Native Aero Snap styles WITHOUT WS_SYSMENU (zero duplicate DWM caption glyphs)
+                LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+                style &= ~(WS_POPUP | WS_SYSMENU);
+                style |= (WS_OVERLAPPED | WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
+                SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+                SetWindowPos(hwnd, nullptr, initRc.left, initRc.top, initW, initH,
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+                const MARGINS zeroMargins = {0, 0, 0, 0};
+                DwmExtendFrameIntoClientArea(hwnd, &zeroMargins);
+
                 BOOL darkMode = TRUE;
                 DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &darkMode, sizeof(darkMode));
 
-                // Enable Windows 11 rounded window corners
                 DWORD cornerPreference = 2; // DWMWCP_ROUND
                 DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPreference, sizeof(cornerPreference));
             }
 #endif
+            trayManager.setTargetWindow(win);
             if (!appIcon.isNull()) {
                 win->setIcon(appIcon);
             }
@@ -150,5 +286,9 @@ int main(int argc, char *argv[]) {
 
     engine.load(url);
 
-    return app.exec();
+    const int exitCode = app.exec();
+#ifdef _WIN32
+    app.removeNativeEventFilter(&snapFilter);
+#endif
+    return exitCode;
 }

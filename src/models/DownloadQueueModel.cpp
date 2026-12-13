@@ -235,7 +235,6 @@ void DownloadQueueModel::clearCompleted() {
     for (int i = m_items.size() - 1; i >= 0; --i) {
         const QString &st = m_items.at(i).status;
         if (st.compare("Completed", Qt::CaseInsensitive) == 0 ||
-            st.compare("Failed", Qt::CaseInsensitive) == 0 ||
             st.compare("Cancelled", Qt::CaseInsensitive) == 0 ||
             st.compare("Canceled", Qt::CaseInsensitive) == 0) {
             beginRemoveRows(QModelIndex(), i, i);

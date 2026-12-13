@@ -1,11 +1,21 @@
 #include "TrayManager.h"
 #include <QCoreApplication>
 #include <QDir>
+#include <QTimer>
 
 #ifdef _WIN32
+#include <dwmapi.h>
 #define WM_TRAY_NOTIFY (WM_USER + 200)
 #define ID_TRAY_RESTORE 1001
 #define ID_TRAY_QUIT 1002
+
+static void updateInstallerDwmCorners(QWindow *win, bool maximized) {
+    if (!win) return;
+    HWND hwnd = reinterpret_cast<HWND>(win->winId());
+    if (!hwnd) return;
+    DWORD cornerPref = maximized ? 1 /* DWMWCP_DONOTROUND */ : 2 /* DWMWCP_ROUND */;
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerPref, sizeof(cornerPref));
+}
 
 static const wchar_t *TRAY_WINDOW_CLASS = L"YuYuInstallerTrayMsgClass";
 
@@ -195,3 +205,145 @@ void TrayManager::showContextMenu() {
     }
 }
 #endif
+
+void TrayManager::setTargetWindow(QWindow *window) {
+    m_targetWindow = window;
+    if (!m_targetWindow) return;
+
+    m_prevVisibility = m_targetWindow->visibility();
+    m_isMaximized = (m_prevVisibility == QWindow::Maximized);
+    m_wasMaximized = m_isMaximized;
+
+    connect(m_targetWindow, &QWindow::visibilityChanged, this, [this](QWindow::Visibility v) {
+        if (!m_targetWindow) return;
+
+        if (v == QWindow::Maximized) {
+            m_wasMaximized = true;
+            if (!m_isMaximized) {
+                m_isMaximized = true;
+                emit windowMaximizedChanged();
+            }
+#ifdef _WIN32
+            updateInstallerDwmCorners(m_targetWindow, true);
+#endif
+            m_prevVisibility = v;
+            return;
+        }
+
+        if (v == QWindow::Windowed) {
+            if ((m_prevVisibility == QWindow::Minimized || m_prevVisibility == QWindow::Hidden)
+                && m_wasMaximized && !m_restoringMax) {
+                m_restoringMax = true;
+                m_prevVisibility = QWindow::Maximized;
+                QTimer::singleShot(0, this, [this]() {
+                    if (m_targetWindow && m_wasMaximized) {
+#ifdef _WIN32
+                        updateInstallerDwmCorners(m_targetWindow, true);
+#endif
+                        m_targetWindow->showMaximized();
+                        m_targetWindow->raise();
+                        m_targetWindow->requestActivate();
+                    }
+                    m_restoringMax = false;
+                });
+                return;
+            }
+
+            m_wasMaximized = false;
+            if (m_isMaximized) {
+                m_isMaximized = false;
+                emit windowMaximizedChanged();
+            }
+#ifdef _WIN32
+            updateInstallerDwmCorners(m_targetWindow, false);
+#endif
+            m_prevVisibility = v;
+            return;
+        }
+
+        if (v == QWindow::Minimized || v == QWindow::Hidden) {
+            m_prevVisibility = v;
+        }
+    });
+}
+
+void TrayManager::syncNativeZoomState(bool zoomed) {
+    m_wasMaximized = zoomed;
+    if (m_isMaximized != zoomed) {
+        m_isMaximized = zoomed;
+        emit windowMaximizedChanged();
+    }
+#ifdef _WIN32
+    if (m_targetWindow) {
+        updateInstallerDwmCorners(m_targetWindow, zoomed);
+    }
+#endif
+}
+
+void TrayManager::minimizeWindow() {
+    if (!m_targetWindow) return;
+#ifdef _WIN32
+    HWND hwnd = reinterpret_cast<HWND>(m_targetWindow->winId());
+    if (hwnd) {
+        m_wasMaximized = (IsZoomed(hwnd) != FALSE) || m_isMaximized;
+        ShowWindow(hwnd, SW_MINIMIZE);
+        return;
+    }
+#endif
+    if (m_targetWindow->visibility() == QWindow::Maximized || m_isMaximized) {
+        m_wasMaximized = true;
+    }
+    m_targetWindow->showMinimized();
+}
+
+void TrayManager::toggleMaximizeWindow() {
+    if (!m_targetWindow) return;
+#ifdef _WIN32
+    HWND hwnd = reinterpret_cast<HWND>(m_targetWindow->winId());
+    if (hwnd) {
+        const bool zoomed = (IsZoomed(hwnd) != FALSE);
+        updateInstallerDwmCorners(m_targetWindow, !zoomed);
+        ShowWindow(hwnd, zoomed ? SW_RESTORE : SW_MAXIMIZE);
+        syncNativeZoomState(!zoomed);
+        return;
+    }
+#endif
+    if (m_targetWindow->visibility() == QWindow::Maximized || m_isMaximized) {
+        syncNativeZoomState(false);
+        m_targetWindow->showNormal();
+    } else {
+        syncNativeZoomState(true);
+        m_targetWindow->showMaximized();
+    }
+}
+
+void TrayManager::restoreTargetWindow() {
+    if (!m_targetWindow) return;
+#ifdef _WIN32
+    HWND hwnd = reinterpret_cast<HWND>(m_targetWindow->winId());
+    if (hwnd) {
+        if (!m_targetWindow->isVisible()) {
+            m_targetWindow->show();
+        }
+        if (IsIconic(hwnd)) {
+            ShowWindow(hwnd, SW_RESTORE);
+        } else if (m_wasMaximized && !IsZoomed(hwnd)) {
+            ShowWindow(hwnd, SW_MAXIMIZE);
+        } else {
+            ShowWindow(hwnd, SW_SHOW);
+        }
+        SetForegroundWindow(hwnd);
+        syncNativeZoomState(IsZoomed(hwnd) != FALSE);
+        m_targetWindow->raise();
+        m_targetWindow->requestActivate();
+        return;
+    }
+#endif
+    if (m_wasMaximized) {
+        m_targetWindow->showMaximized();
+    } else {
+        m_targetWindow->showNormal();
+    }
+    m_targetWindow->raise();
+    m_targetWindow->requestActivate();
+}

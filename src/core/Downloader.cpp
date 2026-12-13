@@ -18,9 +18,12 @@ Downloader::Downloader(const QString &id, const QString &url, const QString &tar
     m_connectTimeoutTimer->setSingleShot(true);
     m_connectTimeoutTimer->setInterval(15000); // 15 seconds connect timeout
     connect(m_connectTimeoutTimer, &QTimer::timeout, this, [this]() {
-        if (m_isRunning && m_downloadedBytes == 0) {
-            QString err = "Bağlantı zaman aşımına uğradı (Sunucu yanıt vermedi). Okul/yurt ağı (Eduroam) medya akışını engelliyor olabilir. Lütfen Cloudflare WARP açmayı deneyin.";
-            QString details = QString("Connection to URL timed out after 15s with 0 bytes received.\nURL: %1\nTarget: %2").arg(m_url, m_targetPath);
+        if (m_isRunning && !m_isPaused && !m_initialProgressSent) {
+            if (tryAutoReconnect("Bağlantı zaman aşımı")) {
+                return;
+            }
+            QString err = "Bağlantı zaman aşımına uğradı (Sunucu yanıt vermedi). DNS veya ağ bağlantınızı kontrol edin.";
+            QString details = QString("Connection to URL timed out after 15s with no data received.\nURL: %1\nTarget: %2").arg(m_url, m_targetPath);
             m_isRunning = false;
             cleanup();
             emit runningChanged();
@@ -33,12 +36,23 @@ Downloader::Downloader(const QString &id, const QString &url, const QString &tar
     m_stallTimer->setInterval(25000); // 25 seconds stall timeout
     connect(m_stallTimer, &QTimer::timeout, this, [this]() {
         if (m_isRunning && !m_isPaused) {
-            QString err = "İndirme akışı kesildi veya zaman aşımına uğradı (Güvenlik duvarı bağlantıyı düşürmüş olabilir).";
+            if (tryAutoReconnect("İndirme akışı kesildi")) {
+                return;
+            }
+            QString err = "İndirme akışı kesildi veya zaman aşımına uğradı (DNS/ağ kesintisi yaşanmış olabilir).";
             QString details = QString("Download stalled with no data received for 25s.\nURL: %1\nTarget: %2").arg(m_url, m_targetPath);
             m_isRunning = false;
             cleanup();
             emit runningChanged();
             emit downloadFailed(m_id, err, details);
+        }
+    });
+
+    m_retryTimer = new QTimer(this);
+    m_retryTimer->setSingleShot(true);
+    connect(m_retryTimer, &QTimer::timeout, this, [this]() {
+        if (!m_isPaused && !m_isRunning) {
+            start();
         }
     });
 }
@@ -125,8 +139,12 @@ void Downloader::start() {
     m_lastSampleBytes = m_downloadedBytes;
     emit runningChanged();
 
+    if (m_retryTimer) m_retryTimer->stop();
+    m_netManager.clearAccessCache();
+    m_netManager.clearConnectionCache();
+
     if (m_connectTimeoutTimer) m_connectTimeoutTimer->start();
-    if (m_stallTimer) m_stallTimer->stop();
+    if (m_stallTimer) m_stallTimer->start();
 
     m_reply = m_netManager.get(request);
     m_reply->ignoreSslErrors();
@@ -167,9 +185,13 @@ void Downloader::flushWriteBuffer() {
 }
 
 void Downloader::pause() {
-    if (!m_isRunning) return;
+    bool retryPending = (m_retryTimer && m_retryTimer->isActive());
+    if (!m_isRunning && !retryPending) return;
     m_isPaused = true;
     m_isRunning = false;
+    if (m_retryTimer) {
+        m_retryTimer->stop();
+    }
     if (m_throttleTimer) {
         m_throttleTimer->stop();
     }
@@ -182,7 +204,10 @@ void Downloader::pause() {
     emit runningChanged();
 
     if (m_reply) {
+        disconnect(m_reply, nullptr, this, nullptr);
         m_reply->abort();
+        m_reply->deleteLater();
+        m_reply = nullptr;
     }
     flushWriteBuffer();
     if (m_outputFile.isOpen()) {
@@ -193,19 +218,29 @@ void Downloader::pause() {
 
 void Downloader::resume() {
     if (m_isRunning) return;
+    if (m_retryTimer) {
+        m_retryTimer->stop();
+    }
+    m_autoRetryCount = 0;
+    m_isPaused = false;
     start();
 }
 
 void Downloader::cancel() {
     m_isPaused = false;
     m_isRunning = false;
+    m_autoRetryCount = 0;
     m_writeBuffer.clear();
+    if (m_retryTimer) {
+        m_retryTimer->stop();
+    }
     if (m_throttleTimer) {
         m_throttleTimer->stop();
     }
     emit runningChanged();
 
     if (m_reply) {
+        disconnect(m_reply, nullptr, this, nullptr);
         m_reply->abort();
     }
     cleanup();
@@ -215,7 +250,41 @@ void Downloader::cancel() {
     emit downloadCancelled(m_id);
 }
 
+bool Downloader::tryAutoReconnect(const QString &reason) {
+    Q_UNUSED(reason);
+    if (m_isPaused || m_autoRetryCount >= kMaxAutoRetries) {
+        return false;
+    }
+
+    ++m_autoRetryCount;
+    if (m_reply) {
+        disconnect(m_reply, nullptr, this, nullptr);
+        m_reply->abort();
+    }
+    cleanup();
+    m_netManager.clearAccessCache();
+    m_netManager.clearConnectionCache();
+
+    // Refresh saved partial byte count so Range resume continues seamlessly
+    if (QFile::exists(m_targetPath)) {
+        m_downloadedBytes = QFileInfo(m_targetPath).size();
+    }
+    m_isRunning = false;
+
+    emit progressUpdated(-1,
+                         QString("Reconnecting (%1/%2)...").arg(m_autoRetryCount).arg(kMaxAutoRetries),
+                         "--:--",
+                         m_downloadedBytes,
+                         m_totalBytes);
+
+    if (m_retryTimer) {
+        m_retryTimer->start(m_autoRetryCount * 2500);
+    }
+    return true;
+}
+
 void Downloader::onReadyRead() {
+    m_autoRetryCount = 0;
     if (m_connectTimeoutTimer && m_connectTimeoutTimer->isActive()) {
         m_connectTimeoutTimer->stop();
     }
@@ -334,7 +403,7 @@ void Downloader::onFinished() {
         m_throttleTimer->stop();
     }
 
-    if (m_isPaused) {
+    if (m_isPaused || (m_retryTimer && m_retryTimer->isActive())) {
         cleanup();
         return;
     }
@@ -398,9 +467,22 @@ void Downloader::onErrorOccurred(QNetworkReply::NetworkError code) {
         return;
     }
 
+    const bool isTransientNetworkError =
+        code == QNetworkReply::HostNotFoundError ||
+        code == QNetworkReply::TemporaryNetworkFailureError ||
+        code == QNetworkReply::NetworkSessionFailedError ||
+        code == QNetworkReply::TimeoutError ||
+        code == QNetworkReply::RemoteHostClosedError ||
+        code == QNetworkReply::ConnectionRefusedError ||
+        code == QNetworkReply::UnknownNetworkError;
+
+    if (isTransientNetworkError && tryAutoReconnect(m_reply->errorString())) {
+        return;
+    }
+
     QString err = m_reply->errorString();
     if (code == QNetworkReply::HostNotFoundError) {
-        err += " (DNS çözümleme hatası. Okul/yurt ağı veya ISS engeli tespit edildi. Lütfen 'Proxy & Gizlilik' menüsünden Cloudflare WARP açmayı deneyin.)";
+        err += " (DNS çözümleme hatası. DNS veya ağ bağlantınızı kontrol edin.)";
     }
     int httpCode = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     QString details = QString("HTTP Status: %1\nURL: %2\nNetwork Error: %3").arg(httpCode).arg(m_url, err);

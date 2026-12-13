@@ -17,9 +17,44 @@ YtDlpDownloader::YtDlpDownloader(const QString &id,
     , m_targetPath(targetPath)
     , m_formatId(formatId)
 {
+    m_stallTimer = new QTimer(this);
+    m_stallTimer->setSingleShot(true);
+    m_stallTimer->setInterval(35000); // 35s inactivity watchdog for dead sockets / DNS drops
+    connect(m_stallTimer, &QTimer::timeout, this, [this]() {
+        if (!m_isRunning || m_isPaused) return;
+
+        if (m_process) {
+            disconnect(m_process, nullptr, this, nullptr);
+            if (m_process->state() != QProcess::NotRunning) {
+                m_process->kill();
+                m_process->waitForFinished(500);
+            }
+            m_process->deleteLater();
+            m_process = nullptr;
+        }
+        m_isRunning = false;
+
+        if (tryAutoReconnect()) {
+            return;
+        }
+
+        emit runningChanged();
+        QString details = m_errorLogs.join("\n");
+        emit downloadFailed(m_id, "İndirme akışı kesildi veya yanıt vermiyor (DNS/ağ kesintisi).", details);
+    });
+
+    m_retryTimer = new QTimer(this);
+    m_retryTimer->setSingleShot(true);
+    connect(m_retryTimer, &QTimer::timeout, this, [this]() {
+        if (!m_isPaused && !m_isRunning) {
+            start();
+        }
+    });
 }
 
 YtDlpDownloader::~YtDlpDownloader() {
+    if (m_stallTimer) m_stallTimer->stop();
+    if (m_retryTimer) m_retryTimer->stop();
     if (m_process) {
         if (m_process->state() != QProcess::NotRunning) {
             m_process->kill();
@@ -32,6 +67,7 @@ YtDlpDownloader::~YtDlpDownloader() {
 
 void YtDlpDownloader::start() {
     if (m_isRunning) return;
+    if (m_retryTimer) m_retryTimer->stop();
 
     m_errorLogs.clear();
     m_lastErrorMessage.clear();
@@ -70,7 +106,9 @@ void YtDlpDownloader::start() {
     args << "--no-check-certificates";
     args << "--continue";
     args << "--socket-timeout" << "15";
-    args << "--retries" << "3";
+    args << "--retries" << "5";
+    args << "--fragment-retries" << "10";
+    args << "--retry-sleep" << "2";
     args << "--concurrent-fragments" << "4";
     if (!isHlsStream) {
         args << "--buffer-size" << "64K";
@@ -172,24 +210,34 @@ void YtDlpDownloader::start() {
     connect(m_process, &QProcess::errorOccurred, this, &YtDlpDownloader::onProcessError);
 
     m_progressTimer.start();
+    if (m_stallTimer) m_stallTimer->start();
     m_process->start(ytDlpExe, args);
 }
 
 void YtDlpDownloader::pause() {
-    if (!m_isRunning || !m_process) return;
+    bool retryPending = (m_retryTimer && m_retryTimer->isActive());
+    if (!m_isRunning && !m_process && !retryPending) return;
     m_isPaused = true;
     m_isRunning = false;
+    if (m_stallTimer) m_stallTimer->stop();
+    if (m_retryTimer) m_retryTimer->stop();
     emit runningChanged();
 
-    disconnect(m_process, nullptr, this, nullptr);
-    m_process->kill();
-    m_process->waitForFinished(500);
-    delete m_process;
-    m_process = nullptr;
+    if (m_process) {
+        disconnect(m_process, nullptr, this, nullptr);
+        if (m_process->state() != QProcess::NotRunning) {
+            m_process->kill();
+            m_process->waitForFinished(500);
+        }
+        delete m_process;
+        m_process = nullptr;
+    }
 }
 
 void YtDlpDownloader::resume() {
     if (m_isRunning) return;
+    if (m_retryTimer) m_retryTimer->stop();
+    m_autoRetryCount = 0;
     m_isPaused = false;
     start();
 }
@@ -197,6 +245,9 @@ void YtDlpDownloader::resume() {
 void YtDlpDownloader::cancel() {
     m_isPaused = false;
     m_isRunning = false;
+    m_autoRetryCount = 0;
+    if (m_stallTimer) m_stallTimer->stop();
+    if (m_retryTimer) m_retryTimer->stop();
     emit runningChanged();
 
     if (m_process) {
@@ -218,8 +269,25 @@ void YtDlpDownloader::cancel() {
     emit downloadCancelled(m_id);
 }
 
+bool YtDlpDownloader::tryAutoReconnect() {
+    if (m_isPaused || m_autoRetryCount >= kMaxAutoRetries) {
+        return false;
+    }
+    ++m_autoRetryCount;
+    emit progressUpdated(-1,
+                         QString("Reconnecting (%1/%2)...").arg(m_autoRetryCount).arg(kMaxAutoRetries),
+                         "--:--",
+                         -1,
+                         -1);
+    if (m_retryTimer) {
+        m_retryTimer->start(m_autoRetryCount * 3000);
+    }
+    return true;
+}
+
 void YtDlpDownloader::onReadyReadStandardOutput() {
     if (!m_process) return;
+    if (m_stallTimer && m_isRunning && !m_isPaused) m_stallTimer->start();
     while (m_process->canReadLine()) {
         QString line = QString::fromUtf8(m_process->readLine()).trimmed();
         parseOutputLine(line);
@@ -228,6 +296,7 @@ void YtDlpDownloader::onReadyReadStandardOutput() {
 
 void YtDlpDownloader::onReadyReadStandardError() {
     if (!m_process) return;
+    if (m_stallTimer && m_isRunning && !m_isPaused) m_stallTimer->start();
     while (m_process->canReadLine()) {
         QString line = QString::fromUtf8(m_process->readLine()).trimmed();
         if (!line.isEmpty()) {
@@ -317,6 +386,7 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
 
             if (!m_firstProgressSent || m_progressTimer.hasExpired(250) || m_progress >= 99.0) {
                 m_firstProgressSent = true;
+                m_autoRetryCount = 0;
                 m_progressTimer.restart();
                 emit progressUpdated(m_progress, m_speedString, m_etaString,
                                      downOk ? down : -1,
@@ -336,6 +406,7 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
         m_speedString = dlMatch.captured(3);
         m_etaString = dlMatch.captured(4);
         if (m_progressTimer.hasExpired(250) || m_progress >= 99.0) {
+            m_autoRetryCount = 0;
             m_progressTimer.restart();
             emit progressUpdated(m_progress, m_speedString, m_etaString, -1, -1);
         }
@@ -343,6 +414,7 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
 }
 
 void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitStatus) {
+    if (m_stallTimer) m_stallTimer->stop();
     m_isRunning = false;
     emit runningChanged();
 
@@ -387,9 +459,34 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
             emit downloadFailed(m_id, errorReason, details);
         }
     } else {
+        QString details = m_errorLogs.join("\n");
+        QString combinedErr = (m_lastErrorMessage + "\n" + details).toLower();
+        const bool isTransientDnsOrNetwork =
+            combinedErr.contains("getaddrinfo") ||
+            combinedErr.contains("failed to resolve") ||
+            combinedErr.contains("nameresolutionerror") ||
+            combinedErr.contains("temporary failure in name resolution") ||
+            combinedErr.contains("timed out") ||
+            combinedErr.contains("10060") ||
+            combinedErr.contains("10054") ||
+            combinedErr.contains("connection reset") ||
+            combinedErr.contains("connection aborted") ||
+            combinedErr.contains("remote end closed") ||
+            combinedErr.contains("remotedisconnected") ||
+            combinedErr.contains("network is unreachable") ||
+            combinedErr.contains("eof occurred") ||
+            combinedErr.contains("transport error");
+
+        if (isTransientDnsOrNetwork && tryAutoReconnect()) {
+            if (m_process) {
+                m_process->deleteLater();
+                m_process = nullptr;
+            }
+            return;
+        }
+
         if (!m_impersonateRetried) {
             m_impersonateRetried = true;
-            m_isRunning = true;
             if (m_process) {
                 m_process->deleteLater();
                 m_process = nullptr;
@@ -402,7 +499,6 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
         if (errorReason.isEmpty()) {
             errorReason = QString("Download failed (Process exit code: %1)").arg(exitCode);
         }
-        QString details = m_errorLogs.join("\n");
         if (details.contains("timed out", Qt::CaseInsensitive) ||
             details.contains("10060") ||
             details.contains("unreachable", Qt::CaseInsensitive) ||
@@ -410,7 +506,7 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
             details.contains("403: Forbidden", Qt::CaseInsensitive) ||
             details.contains("Sign in to confirm", Qt::CaseInsensitive) ||
             errorReason.contains("timed out", Qt::CaseInsensitive)) {
-            errorReason += " (Okul/yurt ağı (Eduroam) video akışını veya bot korumasını engelliyor olabilir. Cloudflare WARP açmayı deneyin.)";
+            errorReason += " (DNS veya ağ bağlantısı video akışını engelliyor olabilir.)";
         }
         emit downloadFailed(m_id, errorReason, details);
     }
@@ -422,6 +518,7 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
 }
 
 void YtDlpDownloader::onProcessError(QProcess::ProcessError error) {
+    if (m_stallTimer) m_stallTimer->stop();
     if (m_isPaused) return;
 
     m_isRunning = false;

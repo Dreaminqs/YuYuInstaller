@@ -56,6 +56,7 @@ private:
     void cleanup();
     void flushWriteBuffer();
     void processThrottledRead();
+    bool tryAutoReconnect(const QString &reason);
     QString formatSpeed(double bytesPerSec);
     QString formatEta(double seconds);
 
@@ -66,6 +67,8 @@ private:
     bool m_isRunning = false;
     bool m_isPaused = false;
     bool m_initialProgressSent = false;
+    int m_autoRetryCount = 0;
+    static constexpr int kMaxAutoRetries = 4;
     double m_progress = 0.0;
     QString m_speedString;
 
@@ -74,6 +77,7 @@ private:
     QTimer *m_throttleTimer = nullptr;
     QTimer *m_connectTimeoutTimer = nullptr;
     QTimer *m_stallTimer = nullptr;
+    QTimer *m_retryTimer = nullptr;
     QElapsedTimer m_rateTimer;
 
     QNetworkAccessManager m_netManager;

@@ -28,9 +28,7 @@ ApplicationWindow {
     Connections {
         target: (typeof trayManager !== "undefined") ? trayManager : null
         function onRequestRestoreWindow() {
-            window.show();
-            window.raise();
-            window.requestActivate();
+            trayManager.restoreTargetWindow();
         }
         function onRequestQuit() {
             if (typeof downloadManager !== "undefined" && downloadManager) {
@@ -102,23 +100,7 @@ ApplicationWindow {
         z: 1000
         color: "#33080b12"
 
-        // Native window drag & double-click maximize
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            onPressed: {
-                if (mouse.button === Qt.LeftButton) {
-                    window.startSystemMove();
-                }
-            }
-            onDoubleClicked: {
-                if (window.visibility === Window.Maximized) {
-                    window.showNormal();
-                } else {
-                    window.showMaximized();
-                }
-            }
-        }
+        // Native Windows HTCAPTION handles dragging, Aero Snap (top/left/right) and double-click maximize
 
         // Center Subtle Title
         Text {
@@ -155,7 +137,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: window.showMinimized()
+                    onClicked: trayManager.minimizeWindow()
                 }
             }
 
@@ -167,7 +149,7 @@ ApplicationWindow {
 
                 Text {
                     anchors.centerIn: parent
-                    text: window.visibility === Window.Maximized ? "❐" : "▢"
+                    text: (trayManager.windowMaximized || window.visibility === Window.Maximized) ? "❐" : "▢"
                     color: maxBtnMa.containsMouse ? "#ffffff" : Theme.textSecondary
                     font.pixelSize: 12
                     font.family: "Segoe UI"
@@ -178,13 +160,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (window.visibility === Window.Maximized) {
-                            window.showNormal();
-                        } else {
-                            window.showMaximized();
-                        }
-                    }
+                    onClicked: trayManager.toggleMaximizeWindow()
                 }
             }
 

@@ -357,6 +357,65 @@ Item {
                         width: parent.width
                         spacing: 10
 
+                        // v1.3.0 Pro
+                        Rectangle {
+                            width: parent.width
+                            implicitHeight: log130Col.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.bgInput
+                            border.color: Theme.borderDim
+                            border.width: 1
+
+                            Column {
+                                id: log130Col
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 58; height: 20; radius: 4
+                                        color: Theme.accent
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "v1.3.0"
+                                            color: "#07090e"
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 54; height: 18; radius: 9
+                                        color: "#162338"
+                                        border.color: Theme.accent
+                                        border.width: 1
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "CURRENT"
+                                            color: Theme.accent
+                                            font.pixelSize: 9
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: I18n.language === "tr"
+                                          ? "• DNS/Ağ Kesintisinde Otomatik Yeniden Bağlanma: DNS git-gel yaptığında 'Resuming...' durumunda sonsuza kadar takılma sorunu çözüldü; ölü soketler ve DNS önbelleği temizlenip indirme kaldığı yerden otomatik devam eder\n• Failed İndirme Koruması: 'Tamamlananları Temizle' butonuna basıldığında başarısız (Failed) indirmeler artık kuyruktan silinmez, tek tıkla yeniden başlatılabilir\n• Native Üst Bar & Aero Snap: Üst çubuktan sürükleyerek tam ekran yapma, kenar boyutlandırma, tam ekrandan küçültüp geri açma ve görev çubuğu hizalaması tamamen düzeltildi"
+                                          : (I18n.language === "uk"
+                                             ? "• Автоперепідключення при збої DNS/мережі: Виправлено зависання у стані 'Resuming...'; кеш DNS та завислі сокети очищуються, а завантаження автоматично продовжується\n• Захист невдалих завантажень: Кнопка 'Очистити завершені' більше не видаляє елементи зі статусом Failed\n• Нативна верхня панель і Aero Snap: Виправлено розгортання перетягуванням, зміну розміру за краї та відновлення повноекранного стану після згортання"
+                                             : "• Auto-Reconnect on DNS/Network Flicker: Fixed permanent 'Resuming...' hangs in both HTTP and yt-dlp downloaders by clearing stale DNS/connection caches, adding inactivity watchdogs, and auto-retrying seamlessly\n• Preserve Failed Queue Items: 'Clear Completed' no longer removes Failed items so batch downloads can be retried easily\n• Native Title Bar & Aero Snap: Added native Windows Aero Snap, smooth edge resizing, taskbar-safe maximize, and maximized state restoration after minimize")
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    font.family: Theme.fontFamily
+                                    lineHeight: 1.45
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+
                         // v1.2.9 Pro
                         Rectangle {
                             width: parent.width
@@ -376,25 +435,12 @@ Item {
                                     spacing: 8
                                     Rectangle {
                                         width: 58; height: 20; radius: 4
-                                        color: Theme.accent
+                                        color: Theme.borderBright
                                         Text {
                                             anchors.centerIn: parent
                                             text: "v1.2.9"
-                                            color: "#07090e"
+                                            color: Theme.textPrimary
                                             font.pixelSize: 11
-                                            font.weight: Font.Bold
-                                        }
-                                    }
-                                    Rectangle {
-                                        width: 54; height: 18; radius: 9
-                                        color: "#162338"
-                                        border.color: Theme.accent
-                                        border.width: 1
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "CURRENT"
-                                            color: Theme.accent
-                                            font.pixelSize: 9
                                             font.weight: Font.Bold
                                         }
                                     }

@@ -4,6 +4,7 @@
 #include <QString>
 #include <QProcess>
 #include <QElapsedTimer>
+#include <QTimer>
 
 class YtDlpDownloader : public QObject {
     Q_OBJECT
@@ -52,6 +53,7 @@ private slots:
 
 private:
     void parseOutputLine(const QString &line);
+    bool tryAutoReconnect();
 
     QString m_id;
     QString m_url;
@@ -63,10 +65,14 @@ private:
     bool m_isPaused = false;
     bool m_impersonateRetried = false;
     bool m_firstProgressSent = false;
+    int m_autoRetryCount = 0;
+    static constexpr int kMaxAutoRetries = 4;
     double m_progress = 0.0;
     QString m_speedString;
     QString m_etaString;
     QElapsedTimer m_progressTimer;
+    QTimer *m_stallTimer = nullptr;
+    QTimer *m_retryTimer = nullptr;
     QStringList m_errorLogs;
     QString m_lastErrorMessage;
     QProcess *m_process = nullptr;
