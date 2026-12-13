@@ -888,6 +888,241 @@ Item {
                                 }
                             }
                         }
+
+                        Rectangle {
+                            width: parent.width - 36
+                            height: 1
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            color: Theme.borderDim
+                        }
+
+                        Item {
+                            id: platformsSection
+                            width: parent.width
+                            implicitHeight: platformsCol.implicitHeight + 28
+
+                            property bool testingAll: false
+                            property int pendingTests: 0
+
+                            ListModel {
+                                id: supportedSitesModel
+                                ListElement { name: "Diziwatch"; domain: "diziwatch.app"; url: "https://diziwatch.app/"; status: 1 }
+                                ListElement { name: "AnimeciX"; domain: "animecix.tv"; url: "https://animecix.tv/"; status: 1 }
+                                ListElement { name: "OpenAnime"; domain: "openani.me"; url: "https://openani.me/"; status: 1 }
+                                ListElement { name: "SonAnime"; domain: "sonanime.com"; url: "https://sonanime.com/"; status: 1 }
+                                ListElement { name: "AniArşiv"; domain: "aniarsiv.com"; url: "https://aniarsiv.com/"; status: 1 }
+                                ListElement { name: "HiAnimes"; domain: "hianimes.se"; url: "https://hianimes.se/"; status: 1 }
+                                ListElement { name: "TürkAnime TV"; domain: "turkanime.to"; url: "https://turkanime.to/"; status: 1 }
+                                ListElement { name: "YouTube"; domain: "youtube.com"; url: "https://www.youtube.com/"; status: 1 }
+                                ListElement { name: "Instagram"; domain: "instagram.com"; url: "https://www.instagram.com/"; status: 1 }
+                                ListElement { name: "TikTok"; domain: "tiktok.com"; url: "https://www.tiktok.com/"; status: 1 }
+                                ListElement { name: "X / Twitter"; domain: "x.com"; url: "https://x.com/"; status: 1 }
+                                ListElement { name: "Facebook"; domain: "facebook.com"; url: "https://www.facebook.com/"; status: 1 }
+                                ListElement { name: "Reddit"; domain: "reddit.com"; url: "https://www.reddit.com/"; status: 1 }
+                                ListElement { name: "Twitch"; domain: "twitch.tv"; url: "https://www.twitch.tv/"; status: 1 }
+                                ListElement { name: "Vimeo"; domain: "vimeo.com"; url: "https://vimeo.com/"; status: 1 }
+                                ListElement { name: "Dailymotion"; domain: "dailymotion.com"; url: "https://www.dailymotion.com/"; status: 1 }
+                                ListElement { name: "Rumble"; domain: "rumble.com"; url: "https://rumble.com/"; status: 1 }
+                                ListElement { name: "Bilibili"; domain: "bilibili.com"; url: "https://www.bilibili.com/"; status: 1 }
+                                ListElement { name: "VK"; domain: "vk.com"; url: "https://vk.com/"; status: 1 }
+                                ListElement { name: "Streamable"; domain: "streamable.com"; url: "https://streamable.com/"; status: 1 }
+                                ListElement { name: "Threads"; domain: "threads.net"; url: "https://www.threads.net/"; status: 1 }
+                                ListElement { name: "Bluesky"; domain: "bsky.app"; url: "https://bsky.app/"; status: 1 }
+                                ListElement { name: "Pinterest"; domain: "pinterest.com"; url: "https://www.pinterest.com/"; status: 1 }
+                                ListElement { name: "Spotify"; domain: "spotify.com"; url: "https://open.spotify.com/"; status: 1 }
+                                ListElement { name: "SoundCloud"; domain: "soundcloud.com"; url: "https://soundcloud.com/"; status: 1 }
+                                ListElement { name: "Bandcamp"; domain: "bandcamp.com"; url: "https://bandcamp.com/"; status: 1 }
+                                ListElement { name: "Mixcloud"; domain: "mixcloud.com"; url: "https://www.mixcloud.com/"; status: 1 }
+                            }
+
+                            function testSiteAt(idx) {
+                                var item = supportedSitesModel.get(idx);
+                                if (!item) return;
+                                supportedSitesModel.setProperty(idx, "status", 2);
+                                var xhr = new XMLHttpRequest();
+                                var finished = false;
+                                xhr.onreadystatechange = function() {
+                                    if (xhr.readyState === XMLHttpRequest.DONE && !finished) {
+                                        finished = true;
+                                        var ok = (xhr.status > 0 && xhr.status < 500);
+                                        supportedSitesModel.setProperty(idx, "status", ok ? 1 : 0);
+                                        if (platformsSection.pendingTests > 0) {
+                                            platformsSection.pendingTests--;
+                                            if (platformsSection.pendingTests === 0) {
+                                                platformsSection.testingAll = false;
+                                            }
+                                        }
+                                    }
+                                };
+                                xhr.open("HEAD", item.url, true);
+                                xhr.send();
+                            }
+
+                            function testAllSites() {
+                                if (testingAll) return;
+                                testingAll = true;
+                                pendingTests = supportedSitesModel.count;
+                                for (var i = 0; i < supportedSitesModel.count; i++) {
+                                    testSiteAt(i);
+                                }
+                            }
+
+                            Column {
+                                id: platformsCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.leftMargin: 18
+                                anchors.rightMargin: 18
+                                spacing: 10
+
+                                Item {
+                                    width: parent.width
+                                    height: 28
+
+                                    Row {
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 8
+
+                                        Text {
+                                            text: I18n.language === "tr" ? "Desteklenen Platformlar" : (I18n.language === "uk" ? "Підтримувані платформи" : "Supported Platforms")
+                                            color: Theme.textPrimary
+                                            font.pixelSize: 13
+                                            font.family: Theme.fontFamily
+                                            font.weight: Font.DemiBold
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+
+                                        Rectangle {
+                                            width: countLbl.implicitWidth + 12
+                                            height: 18
+                                            radius: 9
+                                            color: Theme.bgElevated
+                                            border.color: Theme.borderDim
+                                            border.width: 1
+                                            anchors.verticalCenter: parent.verticalCenter
+
+                                            Text {
+                                                id: countLbl
+                                                anchors.centerIn: parent
+                                                text: supportedSitesModel.count.toString()
+                                                color: Theme.textMuted
+                                                font.pixelSize: 10
+                                                font.family: Theme.fontFamily
+                                                font.weight: Font.DemiBold
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: testBtnText.implicitWidth + 20
+                                        height: 26
+                                        radius: Theme.radiusMd
+                                        color: testSitesMa.containsMouse ? "#22ffffff" : Theme.bgElevated
+                                        border.color: testSitesMa.containsMouse ? Theme.borderBright : Theme.borderDim
+                                        border.width: 1
+                                        opacity: platformsSection.testingAll ? 0.65 : 1.0
+
+                                        Behavior on color { ColorAnimation { duration: 150 } }
+                                        Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                                        Text {
+                                            id: testBtnText
+                                            anchors.centerIn: parent
+                                            text: platformsSection.testingAll
+                                                  ? (I18n.language === "tr" ? "Test ediliyor..." : (I18n.language === "uk" ? "Перевірка..." : "Testing..."))
+                                                  : (I18n.language === "tr" ? "Tümünü Test Et" : (I18n.language === "uk" ? "Перевірити всі" : "Test All"))
+                                            color: testSitesMa.containsMouse ? Theme.textPrimary : Theme.textSecondary
+                                            font.pixelSize: 11
+                                            font.family: Theme.fontFamily
+                                            font.weight: Font.Medium
+                                        }
+
+                                        MouseArea {
+                                            id: testSitesMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: platformsSection.testAllSites()
+                                        }
+                                    }
+                                }
+
+                                Grid {
+                                    width: parent.width
+                                    columns: 3
+                                    columnSpacing: 8
+                                    rowSpacing: 6
+
+                                    Repeater {
+                                        model: supportedSitesModel
+                                        delegate: Rectangle {
+                                            width: Math.floor((platformsCol.width - 16) / 3)
+                                            height: 30
+                                            radius: Theme.radiusSm
+                                            color: siteItemMa.containsMouse ? "#1affffff" : Theme.bgElevated
+                                            border.color: Theme.borderDim
+                                            border.width: 1
+
+                                            Row {
+                                                anchors.left: parent.left
+                                                anchors.right: statusDot.left
+                                                anchors.leftMargin: 10
+                                                anchors.rightMargin: 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: 5
+                                                clip: true
+
+                                                Text {
+                                                    text: model.name
+                                                    color: Theme.textPrimary
+                                                    font.pixelSize: 11
+                                                    font.family: Theme.fontFamily
+                                                    font.weight: Font.Medium
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                                Text {
+                                                    text: model.domain
+                                                    color: Theme.textMuted
+                                                    font.pixelSize: 10
+                                                    font.family: Theme.fontFamily
+                                                    elide: Text.ElideRight
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                id: statusDot
+                                                width: 7
+                                                height: 7
+                                                radius: 3.5
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 10
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: model.status === 1 ? "#10b981" : (model.status === 2 ? "#f59e0b" : Theme.error)
+
+                                                Behavior on color { ColorAnimation { duration: 180 } }
+                                            }
+
+                                            MouseArea {
+                                                id: siteItemMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    if (!platformsSection.testingAll) {
+                                                        platformsSection.testSiteAt(index);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
