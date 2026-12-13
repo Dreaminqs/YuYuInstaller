@@ -70,7 +70,7 @@ Source: "build\iconengines\*"; DestDir: "{app}\iconengines"; Flags: ignoreversio
 Source: "build\tls\*"; DestDir: "{app}\tls"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "build\networkinformation\*"; DestDir: "{app}\networkinformation"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "build\generic\*"; DestDir: "{app}\generic"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "build\qml\*"; DestDir: "{app}\qml"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "build\qml\*"; DestDir: "{app}\qml"; Excludes: "QtQuick\Controls\FluentWinUI3\*,QtQuick\Controls\Windows\*,QtQuick\NativeStyle\*,QtQuick\tooling\*,QtQuick\Particles\*,QtQuick\LocalStorage\*,QtQuick\VectorImage\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\assets\app.ico"

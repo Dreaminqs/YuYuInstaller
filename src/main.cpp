@@ -237,7 +237,7 @@ int main(int argc, char *argv[]) {
 #endif
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
-                     &app, [&app, &trayManager, url, appIcon](QObject *obj, const QUrl &objUrl) {
+                     &app, [&app, &engine, &trayManager, url, appIcon](QObject *obj, const QUrl &objUrl) {
         if (!obj && url == objUrl) {
             std::cerr << ">>> [FATAL] Failed to load root QML object: " << objUrl.toString().toStdString() << std::endl;
             std::cerr.flush();
@@ -275,6 +275,15 @@ int main(int argc, char *argv[]) {
             }
 #endif
             trayManager.setTargetWindow(win);
+
+            // Release unused GPU textures & QML component cache when minimized or hidden to tray
+            QObject::connect(win, &QWindow::visibilityChanged, &engine, [win, &engine](QWindow::Visibility v) {
+                if (v == QWindow::Minimized || v == QWindow::Hidden) {
+                    win->releaseResources();
+                    engine.trimComponentCache();
+                }
+            });
+
             if (!appIcon.isNull()) {
                 win->setIcon(appIcon);
             }

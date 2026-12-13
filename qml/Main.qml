@@ -50,8 +50,8 @@ ApplicationWindow {
         id: bgVideo
         anchors.fill: parent
         source: "assets/bg.mp4"
-        playing: window.visible && window.visibility !== Window.Minimized && window.visibility !== Window.Hidden && downloadManager.videoBackgroundEnabled
-        targetFps: 60
+        playing: window.visible && window.active && window.visibility !== Window.Minimized && window.visibility !== Window.Hidden && downloadManager.videoBackgroundEnabled
+        targetFps: 45
     }
 
     // Okunabilirlik karartması: videoyu boğmadan metinleri netleştiren dengeli katman
