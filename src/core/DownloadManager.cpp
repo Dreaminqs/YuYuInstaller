@@ -47,6 +47,7 @@ DownloadManager::DownloadManager(QObject *parent)
     m_sequentialMode = settings.value("sequentialMode", false).toBool();
     m_videoBackgroundEnabled = settings.value("videoBackgroundEnabled", true).toBool();
     m_language = settings.value("appLanguage", "en").toString();
+    if (m_language != "en" && m_language != "tr") m_language = "en";
 
     connect(&m_queueModel, &DownloadQueueModel::requestPause, this, &DownloadManager::onQueuePause);
     connect(&m_queueModel, &DownloadQueueModel::requestResume, this, &DownloadManager::onQueueResume);
@@ -384,7 +385,7 @@ void DownloadManager::setVideoBackgroundEnabled(bool enabled) {
 }
 
 void DownloadManager::setLanguage(const QString &lang) {
-    if (m_language != lang && (lang == "en" || lang == "tr" || lang == "uk")) {
+    if (m_language != lang && (lang == "en" || lang == "tr")) {
         m_language = lang;
         QSettings settings("YuYuDev", "YuYuInstaller");
         settings.setValue("appLanguage", m_language);

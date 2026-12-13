@@ -1,8 +1,10 @@
 # YuYuInstaller
 
-[English](#english) | [Українська](#ukrainian)
+[Türkçe](#turkce) | [English](#english)
 
-YuYuInstaller, modern ve yüksek performanslı bir Windows medya indirme ve dönüştürme yazılımıdır. 4K'ya kadar video indirme, tek tıkla 320 kbps MP3 dönüştürme, güvenli Proxy/Tünel desteği ve akıcı bir anime arayüzü sunar.
+<a id="turkce"></a>
+
+YuYuInstaller, modern ve yüksek performanslı bir Windows medya indirme ve dönüştürme yazılımıdır. 4K'ya kadar video indirme, tek tıkla 320 kbps MP3 dönüştürme, Spotify çalma listesi/albüm toplu indirme, dahili Cloudflare WARP tüneli ve akıcı bir anime arayüzü sunar.
 
 > [!NOTE]
 > **Otomatik Güncelleme:** Uygulamayı bir kez kurduktan sonra yeni sürümleri uygulama içindeki **Güncellemeler** sekmesinden tek tıkla otomatik olarak alabilirsiniz.
@@ -11,20 +13,20 @@ YuYuInstaller, modern ve yüksek performanslı bir Windows medya indirme ve dön
 
 ## Özellikler
 
-- **Çoklu Platform:** YouTube, Instagram, TikTok, Twitter/X, Facebook, Animecix ve yüzlerce siteden medya indirme.
-- **Yüksek Kalite:** 4K UHD, 2K QHD ve 1080p FHD video seçenekleri; video başlığını indirmeden önce düzenleyebilme.
-- **320 kbps MP3:** FFmpeg motoru ile stüdyo kalitesinde kayıpsız ses ayıklama.
-- **Proxy & Gizli Tünel:** SOCKS5 (Tor, Cloudflare WARP, v2ray) ve HTTP proxy desteği ile okul/yurt ağlarında sansürsüz ve gizli indirme.
-- **Akıllı Kuyruk:** İndirme hız sınırı (MB/s), eşzamanlı / sıralı indirme modları ve duraklat/devam et kontrolleri.
-- **Çok Dilli:** Türkçe, İngilizce ve Ukraynaca arayüz desteği.
+- **Çoklu Platform (27+ Site):** YouTube, Instagram, TikTok, X/Twitter, Facebook, Reddit, Twitch, Spotify, SoundCloud, Bandcamp, AnimeciX, TürkAnime TV, HiAnimes, AniArşiv, SonAnime ve daha fazlası.
+- **Spotify Çalma Listesi & Albüm İndirme:** Spotify şarkı, çalma listesi veya albüm linklerini yapıştırıp tüm parçaları tek tek veya toplu halde 320 kbps MP3 / M4A olarak indirin; çoklu sanatçı sadeleştirme, süre eşleştirme ve otomatik SoundCloud yedeği ile telifli/kaldırılmış parçaları bile bulun.
+- **Yüksek Kalite Video & Ses:** 4K UHD, 2K QHD ve 1080p FHD video seçenekleri; indirmeden önce dosya adını düzenleyebilme ve FFmpeg ile 320 kbps MP3 ses ayıklama.
+- **Akıllı Kuyruk & Otomatik Yeniden Bağlanma:** Maksimum 3 eşzamanlı indirme (RAM dostu) veya sıralı indirme modu, hız sınırı (MB/s), DNS/ağ kesintisinde otomatik yeniden bağlanma ve başarısız indirme koruması.
+- **Dahili Proxy & Gizli Tünel:** Dahili Cloudflare WARP tüneli (usque), SOCKS5 ve HTTP proxy desteği ile okul/yurt ağlarında kesintisiz indirme.
+- **Native Windows Arayüzü:** Aero Snap destekli çerçevesiz cam tasarım, 45fps donanım hızlandırmalı arka plan videosu (odak dışındayken otomatik durur) ve **Türkçe / İngilizce** dil desteği.
 
 ---
 
 ## Hızlı Başlangıç
 
 1. [Releases](https://github.com/Dreaminqs/YuYuInstaller/releases/latest) sayfasından `YuYuInstaller_Setup.exe` dosyasını indirip kurun.
-2. İndirmek istediğiniz video veya ses linkini yapıştırıp **Analiz Et** butonuna basın.
-3. İstediğiniz kaliteyi veya MP3 seçeneğini belirleyip **İndirmeyi Başlat**'a tıklayın.
+2. İndirmek istediğiniz video, anime veya Spotify linkini yapıştırıp **Analiz Et** butonuna basın.
+3. Kaliteyi veya MP3/M4A seçeneğini belirleyip **İndirmeyi Başlat**'a tıklayın.
 
 ---
 
@@ -33,9 +35,9 @@ YuYuInstaller, modern ve yüksek performanslı bir Windows medya indirme ve dön
 ```powershell
 git clone https://github.com/Dreaminqs/YuYuInstaller.git
 cd YuYuInstaller
-.\build.bat        # Uygulamayı derler
+.\build.bat        # Uygulamayı derler (MSVC + Qt 6 + Ninja)
 .\deploy.bat       # Qt bağımlılıklarını hazırlar
-.\make_setup.bat   # Kurulum paketini üretir (Opsiyonel)
+.\make_setup.bat   # Kurulum paketini üretir (Inno Setup 6)
 ```
 
 ---
@@ -44,66 +46,31 @@ cd YuYuInstaller
 
 ## English
 
-YuYuInstaller is a high-performance Windows media downloader and audio converter built with modern C++20 and Qt 6. It offers up to 4K video downloads, 1-click 320 kbps MP3 extraction, secure Proxy/Tunnel support, and a fluid dark anime interface.
+YuYuInstaller is a high-performance Windows media downloader and audio converter built with modern C++20 and Qt 6. It offers up to 4K video downloads, 1-click 320 kbps MP3 extraction, Spotify playlist & album batch downloading, an integrated Cloudflare WARP tunnel, and a fluid dark anime interface.
 
 > [!NOTE]
-> **Auto-Update:** Once installed, you don't need to manually download new `.exe` installers. Updates can be installed with 1-click directly from the **Updates** tab.
+> **Auto-Update:** Once installed, updates can be installed with 1-click directly from the **Updates** tab.
 
 ### Features
-- **Multi-Platform:** Download from YouTube, Instagram, TikTok, Twitter/X, Facebook, Animecix, and hundreds of sites.
-- **High Resolution:** Up to 4K UHD, 2K QHD, and 1080p FHD video; editable video titles prior to downloading.
-- **320 kbps MP3:** Studio-quality audio extraction powered by FFmpeg.
-- **Proxy & Stealth Tunnel:** SOCKS5 (Tor, Cloudflare WARP, v2ray) and HTTP proxy support for uncensored and private downloading on campus/dormitory networks.
-- **Smart Queue:** Speed limit caps (MB/s), concurrent or sequential modes, pause & resume.
-- **Multi-Language:** English, Turkish, and Ukrainian support.
+- **Multi-Platform (27+ Sites):** YouTube, Instagram, TikTok, X/Twitter, Facebook, Reddit, Twitch, Spotify, SoundCloud, Bandcamp, AnimeciX, TürkAnime TV, HiAnimes, AniArşiv, SonAnime, and more.
+- **Spotify Playlist & Album Batch Download:** Paste any Spotify track, playlist, or album URL to select individual tracks or batch-download the entire list as 320 kbps MP3 / M4A, complete with official studio audio scoring and automatic SoundCloud fallback.
+- **High Resolution Video & Audio:** Up to 4K UHD, 2K QHD, and 1080p FHD video, editable filenames before download, and FFmpeg-powered 320 kbps MP3 extraction.
+- **Smart Queue & Auto-Reconnect:** RAM-safe 3-way parallel or sequential download modes, MB/s speed limits, automatic DNS/network reconnect without losing progress, and failed-item preservation.
+- **Built-in Proxy & Stealth Tunnel:** Integrated Cloudflare WARP tunnel (`usque`), SOCKS5, and HTTP proxy support for restricted campus/dormitory networks.
+- **Native Windows UI:** Frameless glass UI with native Aero Snap, 45fps hardware-accelerated video background (auto-pauses when unfocused), and **English / Turkish** localization.
 
 ### Quick Start
 1. Download and run `YuYuInstaller_Setup.exe` from [Releases](https://github.com/Dreaminqs/YuYuInstaller/releases/latest).
-2. Paste a video or audio link and click **Analyze**.
-3. Select your desired resolution or MP3 format, then click **Start Download**.
+2. Paste a video, anime, or Spotify link and click **Analyze**.
+3. Select your desired resolution or MP3/M4A format, then click **Start Download**.
 
 ### Build from Source
 ```powershell
 git clone https://github.com/Dreaminqs/YuYuInstaller.git
 cd YuYuInstaller
-.\build.bat        # Compiles the application
+.\build.bat        # Compiles the application (MSVC + Qt 6 + Ninja)
 .\deploy.bat       # Deploys Qt runtime binaries
-.\make_setup.bat   # Packages the installer (Optional)
-```
-
-[↑ Başa Dön / Back to Top](#yuyuinstaller)
-
----
-
-<a id="ukrainian"></a>
-
-## Українська
-
-YuYuInstaller — сучасний високопродуктивний завантажувач медіа та конвертер аудіо для Windows на базі C++20 та Qt 6. Підтримує завантаження відео до 4K, конвертацію в MP3 320 кбіт/с, безпечний проксі/тунель та плавний аніме-інтерфейс.
-
-> [!NOTE]
-> **Автооновлення:** Після встановлення вам не потрібно завантажувати нові файли `.exe` вручну. Оновлення можна встановлювати в один клік безпосередньо у вкладці **Оновлення**.
-
-### Особливості
-- **Багатоплатформеність:** Завантаження з YouTube, Instagram, TikTok, Twitter/X, Facebook, Animecix та сотень інших сайтів.
-- **Висока якість:** Відео до 4K UHD, 2K QHD та 1080p FHD; можливість перейменування відео перед завантаженням.
-- **320 кбіт/с MP3:** Студійна якість вилучення аудіо за допомогою FFmpeg.
-- **Проксі та тунелювання:** Підтримка SOCKS5 (Tor, Cloudflare WARP, v2ray) та HTTP проксі для безпечного та вільного завантаження в мережах гуртожитків/кампусів.
-- **Розумна черга:** Обмеження швидкості (MB/s), паралельний або послідовний режими, пауза та відновлення.
-- **Багатомовність:** Англійська, турецька та українська мови інтерфейсу.
-
-### Швидкий старт
-1. Завантажте `YuYuInstaller_Setup.exe` зі сторінки [Releases](https://github.com/Dreaminqs/YuYuInstaller/releases/latest) та встановіть.
-2. Вставте посилання на відео або аудіо та натисніть **Аналіз**.
-3. Оберіть якість або MP3 та натисніть **Почати завантаження**.
-
-### Збірка з вихідного коду
-```powershell
-git clone https://github.com/Dreaminqs/YuYuInstaller.git
-cd YuYuInstaller
-.\build.bat        # Збірка програми
-.\deploy.bat       # Розгортання залежностей Qt
-.\make_setup.bat   # Створення інсталятора (Опціонально)
+.\make_setup.bat   # Packages the installer (Inno Setup 6)
 ```
 
 [↑ Başa Dön / Back to Top](#yuyuinstaller)

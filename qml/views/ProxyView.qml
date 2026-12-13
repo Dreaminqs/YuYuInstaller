@@ -29,9 +29,7 @@ Item {
                 Text {
                     text: I18n.language === "tr"
                           ? "Cloudflare WARP tüneli ile okul, yurt ve eduroam engellerini aşın, indirmelerinizi güvenceye alın."
-                          : (I18n.language === "uk"
-                             ? "Обходьте блокування в мережах eduroam, університетах та гуртожитках за допомогою Cloudflare WARP."
-                             : "Bypass campus, dorm and eduroam firewalls securely with Cloudflare WARP in-app tunnel.")
+                          : "Bypass campus, dorm and eduroam firewalls securely with Cloudflare WARP in-app tunnel."
                     color: Theme.textSecondary
                     font.pixelSize: 13
                     font.family: Theme.fontFamily
@@ -330,7 +328,7 @@ Item {
                 spacing: 8
 
                 Text {
-                    text: I18n.language === "tr" ? "TÜNEL MİMARİSİ" : (I18n.language === "uk" ? "АРХІТЕКТУРА ТУНЕЛЮ" : "TUNNEL ARCHITECTURE")
+                    text: I18n.language === "tr" ? "TÜNEL MİMARİSİ" : "TUNNEL ARCHITECTURE"
                     color: Theme.textSecondary
                     font.pixelSize: 11
                     font.family: Theme.fontFamily

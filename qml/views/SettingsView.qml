@@ -50,7 +50,7 @@ Item {
                 spacing: 8
 
                 Text {
-                    text: I18n.language === "tr" ? "GENEL GÖRÜNÜM" : (I18n.language === "uk" ? "ЗАГАЛЬНІ" : "GENERAL & APPEARANCE")
+                    text: I18n.language === "tr" ? "GENEL GÖRÜNÜM" : "GENERAL & APPEARANCE"
                     color: Theme.textSecondary
                     font.pixelSize: 11
                     font.family: Theme.fontFamily
@@ -104,7 +104,7 @@ Item {
 
                                     // English
                                     Rectangle {
-                                        width: (parent.width - 20) / 3
+                                        width: (parent.width - 10) / 2
                                         height: 38
                                         radius: Theme.radiusMd
                                         color: (I18n.language === "en") ? Theme.activeTabBg : (enMouse.containsMouse ? "#1affffff" : Theme.bgElevated)
@@ -151,7 +151,7 @@ Item {
 
                                     // Türkçe
                                     Rectangle {
-                                        width: (parent.width - 20) / 3
+                                        width: (parent.width - 10) / 2
                                         height: 38
                                         radius: Theme.radiusMd
                                         color: (I18n.language === "tr") ? Theme.activeTabBg : (trMouse.containsMouse ? "#1affffff" : Theme.bgElevated)
@@ -191,52 +191,6 @@ Item {
                                                 font.pixelSize: 12
                                                 font.family: Theme.fontFamily
                                                 font.weight: (I18n.language === "tr") ? Font.DemiBold : Font.Normal
-                                                anchors.verticalCenter: parent.verticalCenter
-                                            }
-                                        }
-                                    }
-
-                                    Rectangle {
-                                        width: (parent.width - 20) / 3
-                                        height: 38
-                                        radius: Theme.radiusMd
-                                        color: (I18n.language === "uk") ? Theme.activeTabBg : (ukMouse.containsMouse ? "#1affffff" : Theme.bgElevated)
-                                        border.color: (I18n.language === "uk") ? Theme.accent : Theme.borderDim
-                                        border.width: 1
-
-                                        Behavior on color { ColorAnimation { duration: 150 } }
-                                        Behavior on border.color { ColorAnimation { duration: 150 } }
-
-                                        MouseArea {
-                                            id: ukMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: I18n.setLanguage("uk")
-                                        }
-
-                                        Row {
-                                            anchors.centerIn: parent
-                                            spacing: 8
-                                            Rectangle {
-                                                width: 24; height: 18; radius: 5
-                                                color: (I18n.language === "uk") ? Theme.accent : "#1fffffff"
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: "UA"
-                                                    color: (I18n.language === "uk") ? "#07090e" : Theme.textSecondary
-                                                    font.pixelSize: 10
-                                                    font.family: Theme.fontFamily
-                                                    font.weight: Font.Bold
-                                                }
-                                            }
-                                            Text {
-                                                text: I18n.t("langUk")
-                                                color: (I18n.language === "uk") ? Theme.textPrimary : Theme.textSecondary
-                                                font.pixelSize: 12
-                                                font.family: Theme.fontFamily
-                                                font.weight: (I18n.language === "uk") ? Font.DemiBold : Font.Normal
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
                                         }
@@ -324,7 +278,7 @@ Item {
                 spacing: 8
 
                 Text {
-                    text: I18n.language === "tr" ? "DEPOLAMA" : (I18n.language === "uk" ? "СХОВИЩЕ" : "STORAGE")
+                    text: I18n.language === "tr" ? "DEPOLAMA" : "STORAGE"
                     color: Theme.textSecondary
                     font.pixelSize: 11
                     font.family: Theme.fontFamily
@@ -417,7 +371,7 @@ Item {
                 spacing: 8
 
                 Text {
-                    text: I18n.language === "tr" ? "MEDYA MOTORLARI" : (I18n.language === "uk" ? "МЕДІА РУШІЇ" : "MEDIA ENGINES")
+                    text: I18n.language === "tr" ? "MEDYA MOTORLARI" : "MEDIA ENGINES"
                     color: Theme.textSecondary
                     font.pixelSize: 11
                     font.family: Theme.fontFamily
@@ -684,7 +638,7 @@ Item {
                 spacing: 8
 
                 Text {
-                    text: I18n.language === "tr" ? "TANILAMA & HAKKINDA" : (I18n.language === "uk" ? "ДІАГНОСТИКА ТА ПРО ПРОГРАМУ" : "DIAGNOSTICS & ABOUT")
+                    text: I18n.language === "tr" ? "TANILAMA & HAKKINDA" : "DIAGNOSTICS & ABOUT"
                     color: Theme.textSecondary
                     font.pixelSize: 11
                     font.family: Theme.fontFamily
@@ -996,7 +950,7 @@ Item {
                                         spacing: 8
 
                                         Text {
-                                            text: I18n.language === "tr" ? "Desteklenen Platformlar" : (I18n.language === "uk" ? "Підтримувані платформи" : "Supported Platforms")
+                                            text: I18n.language === "tr" ? "Desteklenen Platformlar" : "Supported Platforms"
                                             color: Theme.textPrimary
                                             font.pixelSize: 13
                                             font.family: Theme.fontFamily
@@ -1043,8 +997,8 @@ Item {
                                             id: testBtnText
                                             anchors.centerIn: parent
                                             text: platformsSection.testingAll
-                                                  ? (I18n.language === "tr" ? "Test ediliyor..." : (I18n.language === "uk" ? "Перевірка..." : "Testing..."))
-                                                  : (I18n.language === "tr" ? "Tümünü Test Et" : (I18n.language === "uk" ? "Перевірити всі" : "Test All"))
+                                                  ? (I18n.language === "tr" ? "Test ediliyor..." : "Testing...")
+                                                  : (I18n.language === "tr" ? "Tümünü Test Et" : "Test All")
                                             color: testSitesMa.containsMouse ? Theme.textPrimary : Theme.textSecondary
                                             font.pixelSize: 11
                                             font.family: Theme.fontFamily

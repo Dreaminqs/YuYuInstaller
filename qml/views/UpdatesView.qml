@@ -351,14 +351,14 @@ Item {
 
                         Rectangle {
                             width: parent.width
-                            implicitHeight: log131Col.implicitHeight + 20
+                            implicitHeight: log132Col.implicitHeight + 20
                             radius: Theme.radiusMd
                             color: Theme.bgInput
                             border.color: Theme.borderDim
                             border.width: 1
 
                             Column {
-                                id: log131Col
+                                id: log132Col
                                 anchors.fill: parent
                                 anchors.margins: 12
                                 spacing: 8
@@ -370,7 +370,7 @@ Item {
                                         color: Theme.accent
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "v1.3.1"
+                                            text: "v1.3.2"
                                             color: "#07090e"
                                             font.pixelSize: 11
                                             font.weight: Font.Bold
@@ -394,10 +394,51 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: I18n.language === "tr"
+                                          ? "• RAM Dostu Toplu İndirme: 'Hepsi Aynı Anda' modunda eşzamanlı işlem sınırı en fazla 3'e sabitlendi; büyük çalma listelerinde RAM patlaması ve donma tamamen giderildi\n• Gelişmiş Şarkı Eşleştirme & SoundCloud Yedeği: Çoklu sanatçı isimleri sadeleştirilip resmi stüdyo kayıtları (+süre eşleşmesi) önceliklendirildi; YouTube'da bulunamayan parçalar otomatik SoundCloud'dan indirilir\n• Dil Sadeleştirme & Dokümantasyon: Ukraynaca dil paketi kaldırıldı (Türkçe / İngilizce), README.md güncellendi"
+                                          : "• RAM-Safe Batch Downloading: Capped concurrent downloads to 3 in 'All at Once' mode, eliminating RAM spikes and freezes on large playlists\n• Studio Audio Matching & SoundCloud Fallback: Added multi-artist query simplification, official Topic/duration scoring, and automatic SoundCloud fallback for tracks unavailable on YouTube\n• Localization Cleanup: Removed Ukrainian locale (now English & Turkish) and updated README.md"
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    font.family: Theme.fontFamily
+                                    lineHeight: 1.45
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            implicitHeight: log131Col.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.bgInput
+                            border.color: Theme.borderDim
+                            border.width: 1
+
+                            Column {
+                                id: log131Col
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 58; height: 20; radius: 4
+                                        color: Theme.borderBright
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "v1.3.1"
+                                            color: Theme.textPrimary
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: I18n.language === "tr"
                                           ? "• Spotify Çalma Listesi & Albüm İndirme: Spotify playlist ve albüm linkleri yapıştırıldığında tüm şarkılar seçim listesiyle açılır, tek tek veya toplu halde MP3 (320k) / M4A olarak indirilebilir\n• Desteklenen Platformlar Paneli: Ayarlar → Tanılama & Hakkında kartına 27 platformun canlı durum göstergesi (yeşil/kırmızı nokta), tek tıkla siteye gitme ve canlı erişim testi eklendi"
-                                          : (I18n.language === "uk"
-                                             ? "• Плейлисти та альбоми Spotify: Вставляйте посилання на плейлисти або альбоми Spotify, вибирайте окремі треки або всі одразу для завантаження у MP3 (320k) / M4A\n• Панель підтримуваних платформ: Додано 27 платформ з живим індикатором доступності (зелений/червоний) та переходом по кліку"
-                                             : "• Spotify Playlist & Album Batch Download: Paste any Spotify playlist or album URL to pick individual tracks or download the entire list in MP3 (320k) / M4A\n• Supported Platforms Status Grid: Added 27 supported platforms directly inside Diagnostics & About with live green/red status dots, one-click site links, and live connectivity test")
+                                          : "• Spotify Playlist & Album Batch Download: Paste any Spotify playlist or album URL to pick individual tracks or download the entire list in MP3 (320k) / M4A\n• Supported Platforms Status Grid: Added 27 supported platforms directly inside Diagnostics & About with live green/red status dots, one-click site links, and live connectivity test"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
@@ -440,9 +481,7 @@ Item {
                                     width: parent.width
                                     text: I18n.language === "tr"
                                           ? "• DNS/Ağ Kesintisinde Otomatik Yeniden Bağlanma: DNS git-gel yaptığında 'Resuming...' durumunda sonsuza kadar takılma sorunu çözüldü; ölü soketler ve DNS önbelleği temizlenip indirme kaldığı yerden otomatik devam eder\n• Failed İndirme Koruması: 'Tamamlananları Temizle' butonuna basıldığında başarısız (Failed) indirmeler artık kuyruktan silinmez, tek tıkla yeniden başlatılabilir\n• Native Üst Bar & Aero Snap: Üst çubuktan sürükleyerek tam ekran yapma, kenar boyutlandırma, tam ekrandan küçültüp geri açma ve görev çubuğu hizalaması tamamen düzeltildi"
-                                          : (I18n.language === "uk"
-                                             ? "• Автоперепідключення при збої DNS/мережі: Виправлено зависання у стані 'Resuming...'; кеш DNS та завислі сокети очищуються, а завантаження автоматично продовжується\n• Захист невдалих завантажень: Кнопка 'Очистити завершені' більше не видаляє елементи зі статусом Failed\n• Нативна верхня панель і Aero Snap: Виправлено розгортання перетягуванням, зміну розміру за краї та відновлення повноекранного стану після згортання"
-                                             : "• Auto-Reconnect on DNS/Network Flicker: Fixed permanent 'Resuming...' hangs in both HTTP and yt-dlp downloaders by clearing stale DNS/connection caches, adding inactivity watchdogs, and auto-retrying seamlessly\n• Preserve Failed Queue Items: 'Clear Completed' no longer removes Failed items so batch downloads can be retried easily\n• Native Title Bar & Aero Snap: Added native Windows Aero Snap, smooth edge resizing, taskbar-safe maximize, and maximized state restoration after minimize")
+                                          : "• Auto-Reconnect on DNS/Network Flicker: Fixed permanent 'Resuming...' hangs in both HTTP and yt-dlp downloaders by clearing stale DNS/connection caches, adding inactivity watchdogs, and auto-retrying seamlessly\n• Preserve Failed Queue Items: 'Clear Completed' no longer removes Failed items so batch downloads can be retried easily\n• Native Title Bar & Aero Snap: Added native Windows Aero Snap, smooth edge resizing, taskbar-safe maximize, and maximized state restoration after minimize"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
@@ -485,9 +524,7 @@ Item {
                                     width: parent.width
                                     text: I18n.language === "tr"
                                           ? "• Yeni Anime Platformları: AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime) ve TürkAnime TV (turkanime.to) dizi ve bölüm çözümleyici desteği eklendi\n• Uqload & PlayMogo Çözümleyici: TürkAnime TV üzerinde Uqload (Dean Edwards JS açıcı ile doğrudan 1080p HLS) desteği, DoodStream -> PlayMogo yönlendirme düzeltmesi ve alternatif kaynaklara otomatik geçiş eklendi\n• Çok Kanallı HLS Ses Birleştirme: Ayrı ses izine sahip HLS (.m3u8) akışlarında video ve yüksek kaliteli ses akışının otomatik birleştirilmesi sağlandı"
-                                          : (I18n.language === "uk"
-                                             ? "• Нові аніме-платформи: Додано підтримку серіалів та епізодів AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime) та TürkAnime TV (turkanime.to)\n• Підтримка Uqload та PlayMogo: Додано розпакувальник Uqload 1080p HLS, виправлено перенаправлення DoodStream -> PlayMogo та автоматичне перемикання між дзеркалами\n• Багатопотокове аудіо HLS: Автоматичне об'єднання окремих відео- та аудіодоріжок для потоків HLS (.m3u8)"
-                                             : "• New Anime Platforms: Added series and episode resolver support for AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime), and TürkAnime TV (turkanime.to)\n• Uqload & PlayMogo Resolver: Added native Uqload Dean Edwards JS unpacker (1080p HLS), fixed DoodStream -> PlayMogo redirect handling, and added automatic mirror failover\n• Multi-Stream HLS Audio Muxing: Enabled automatic separate-audio HLS track merging for crystal-clear audio on demuxed streams")
+                                          : "• New Anime Platforms: Added series and episode resolver support for AniArşiv (aniarsiv.com), HiAnimes (hianimes.se / ZokoAnime), and TürkAnime TV (turkanime.to)\n• Uqload & PlayMogo Resolver: Added native Uqload Dean Edwards JS unpacker (1080p HLS), fixed DoodStream -> PlayMogo redirect handling, and added automatic mirror failover\n• Multi-Stream HLS Audio Muxing: Enabled automatic separate-audio HLS track merging for crystal-clear audio on demuxed streams"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
@@ -530,9 +567,7 @@ Item {
                                     width: parent.width
                                     text: I18n.language === "tr"
                                           ? "• Diziwatch & HLS İndirme Düzeltmesi: .m3u8 akışlarında 'Starting...' aşamasında takılmaya yol açan parça boyutu parametresi düzeltildi; manifest okunurken anlık bağlanma durumu ve tahmini dosya boyutu eklendi\n• Çoklu Sezon Taşma Düzeltmesi: 6-20+ sezonlu uzun dizilerde sezon butonlarının sola taşıp başlıkla çakışması engellendi; sezon butonları otomatik olarak düzenli alt şeride (Flow) taşınıyor\n• Oynatıcı & Hata Raporlama: NP_GATE proof-of-work korumalı oynatıcılarda erken hata bildirimi ve toplu bölüm çözümlemede çift deneme hatası giderildi"
-                                          : (I18n.language === "uk"
-                                             ? "• Виправлення HLS та Diziwatch: Усунуто зависання на 'Starting...' для потоків .m3u8, додано миттєвий статус підключення та коректний розрахунок приблизного розміру\n• Адаптивний вибір сезонів: Для серіалів із великою кількістю сезонів (6-20+) кнопки сезонів автоматично переносяться в акуратну сітку без накладання на заголовок\n• Діагностика плеєрів: Додано зрозуміле сповіщення про захист NP_GATE та усунуто повторний запит при помилці розпізнавання серії"
-                                             : "• Diziwatch & HLS Stall Fix: Removed chunk-size throttling on HLS (.m3u8) streams causing downloads to stall on 'Starting...', added instant connecting feedback and decimal size-estimate parsing\n• Multi-Season Layout Fix: Fixed season selector overflow on 6-20+ season series by automatically wrapping season pills into a clean Flow strip below the header\n• Player & Error Diagnostics: Added clear detection for NP_GATE proof-of-work protected players and prevented duplicate episode-resolution retries")
+                                          : "• Diziwatch & HLS Stall Fix: Removed chunk-size throttling on HLS (.m3u8) streams causing downloads to stall on 'Starting...', added instant connecting feedback and decimal size-estimate parsing\n• Multi-Season Layout Fix: Fixed season selector overflow on 6-20+ season series by automatically wrapping season pills into a clean Flow strip below the header\n• Player & Error Diagnostics: Added clear detection for NP_GATE proof-of-work protected players and prevented duplicate episode-resolution retries"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
@@ -575,9 +610,7 @@ Item {
                                     width: parent.width
                                     text: I18n.language === "tr"
                                           ? "• Çoklu Anime Bölüm & Sezon Seçici: SonAnime, OpenAnime, Animecix ve Diziwatch linklerinde tüm sezon ve bölümleri otomatik algılayan tiklenebilir bölüm ızgarası eklendi\n• Dinamik Sezon Butonları (S1 / S2 / S3): Çok sezonlu animelerde tek tıkla istediğiniz sezonun tüm bölümlerini seçme özelliği getirildi\n• Akıllı Toplu İndirme Kuyruğu: Seçilen bölümleri tek tıkla kuyruğa ekleyip sıra geldiğinde otomatik çözümleyerek (auto-resolve) indiren toplu kuyruk motoru"
-                                          : (I18n.language === "uk"
-                                             ? "• Вибір сезонів та серій аніме: Додано сітку вибору всіх доступних серій для SonAnime, OpenAnime, Animecix та Diziwatch\n• Динамічні кнопки сезонів (S1 / S2 / S3): Швидкий вибір усіх серій потрібного сезону одним кліком\n• Пакетне завантаження: Автоматичне додавання вибраних серій у чергу та фонове розпізнавання потоків"
-                                             : "• Multi-Episode & Season Selector: Interactive checkbox grid automatically listing all seasons and episodes on SonAnime, OpenAnime, Animecix and Diziwatch\n• Dynamic Season Buttons (S1 / S2 / S3): One-click full season selection for multi-season anime series\n• Smart Batch Queue Engine: Queues all checked episodes at once and automatically resolves episode streams on the fly")
+                                          : "• Multi-Episode & Season Selector: Interactive checkbox grid automatically listing all seasons and episodes on SonAnime, OpenAnime, Animecix and Diziwatch\n• Dynamic Season Buttons (S1 / S2 / S3): One-click full season selection for multi-season anime series\n• Smart Batch Queue Engine: Queues all checked episodes at once and automatically resolves episode streams on the fly"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
@@ -620,9 +653,7 @@ Item {
                                     width: parent.width
                                     text: I18n.language === "tr"
                                           ? "• Yenilenen Arayüz & Morph Sidebar: Ayarlar sayfası gruplu listeye, Proxy sayfası tekil ana kontrol kartına ve 3'lü özellik ızgarasına dönüştürüldü; sol menüye Morph & Tilt animasyonu eklendi\n• 60 FPS GPU Video Motoru: Arka plan videosu ayrı bir worker thread ve doğrudan GPU texture (QSGImageNode) üzerine taşınarak sayfa kaydırma takılmaları ve açılış gecikmesi sıfırlandı\n• Performans & Boyut Optimizasyonu: Gecikmeli sayfa yükleme (Loader), YouTube JPG kapak düzeltmesi ve MSVC /LTCG derleyici optimizasyonu ile kurulum boyutu küçültüldü"
-                                          : (I18n.language === "uk"
-                                             ? "• Оновлений інтерфейс та Morph Sidebar: Налаштування перероблено на груповий список, сторінку проксі об'єднано в єдину картку керування, додано анімацію Morph & Tilt\n• 60 FPS GPU Відео-рушій: Фонове відео перенесено в окремий потік із прямим рендерингом через GPU-текстуру (QSGImageNode) для ідеально плавної прокрутки\n• Оптимізація продуктивності: Відкладене завантаження сторінок (Loader), виправлення YouTube JPG обкладинок та оптимізація компілятора MSVC /LTCG"
-                                             : "• Redesigned UI & Morph Sidebar: Grouped Settings layout, unified Proxy hero card with 3-column architecture grid, and Morph & Tilt sidebar animations\n• 60 FPS GPU Video Engine: Offloaded video decoding to a worker thread with direct QSGImageNode GPU texture rendering for zero scroll stutter and instant frame #1 startup\n• Performance & Size Optimization: Lazy-loaded views via Loader, YouTube JPG thumbnail fix, and MSVC /LTCG whole-program optimization")
+                                          : "• Redesigned UI & Morph Sidebar: Grouped Settings layout, unified Proxy hero card with 3-column architecture grid, and Morph & Tilt sidebar animations\n• 60 FPS GPU Video Engine: Offloaded video decoding to a worker thread with direct QSGImageNode GPU texture rendering for zero scroll stutter and instant frame #1 startup\n• Performance & Size Optimization: Lazy-loaded views via Loader, YouTube JPG thumbnail fix, and MSVC /LTCG whole-program optimization"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
@@ -665,9 +696,7 @@ Item {
                                     width: parent.width
                                     text: I18n.language === "tr"
                                           ? "• Cloudflare WARP MASQUE (TCP 443): Eduroam, üniversite ve yurt ağlarındaki engelleri aşan yerleşik tünel motoru (usque) entegrasyonu\n• Sadeleştirilmiş Proxy & Gizlilik Arayüzü: Çalışmayan genel proxy modları kaldırılarak tek tıkla izole Cloudflare WARP tünel kontrolü sağlandı\n• Arayüz İyileştirmeleri: Ayarlar ve proxy sayfalarındaki emojiler temizlendi, modern sistem ikonlarıyla yenilendi\n• Otomatik Güncelleme Optimizasyonu: Dahili sürüm denetimi ve tünel durum bildirimleri güncellendi"
-                                          : (I18n.language === "uk"
-                                             ? "• Cloudflare WARP MASQUE (TCP 443): Інтеграція нового рушія тунелювання (usque) для обходу блокувань у мережах eduroam та університетах\n• Спрощений інтерфейс Proxy & Privacy: Видалено неробочі загальнодоступні проксі на користь швидкого ізольованого тунелю Cloudflare WARP\n• Оновлення інтерфейсу: Очищено емодзі в налаштуваннях та замінено на сучасні системні іконки\n• Оптимізація оновлень: Оновлено внутрішню перевірку версій та повідомлення про стан тунелю"
-                                             : "• Cloudflare WARP MASQUE (TCP 443): Integrated new tunnel engine (usque) overcoming strict campus/eduroam firewall restrictions\n• Streamlined Proxy & Privacy Interface: Removed dysfunctional public proxies in favor of an instant, isolated one-click Cloudflare WARP tunnel\n• UI Refinements: Cleaned up emojis across settings and proxy views, replacing with modern sleek vector icons\n• Versioning & Diagnostics: Upgraded in-app update checks and live connection diagnostics")
+                                          : "• Cloudflare WARP MASQUE (TCP 443): Integrated new tunnel engine (usque) overcoming strict campus/eduroam firewall restrictions\n• Streamlined Proxy & Privacy Interface: Removed dysfunctional public proxies in favor of an instant, isolated one-click Cloudflare WARP tunnel\n• UI Refinements: Cleaned up emojis across settings and proxy views, replacing with modern sleek vector icons\n• Versioning & Diagnostics: Upgraded in-app update checks and live connection diagnostics"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
