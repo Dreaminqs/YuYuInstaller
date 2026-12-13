@@ -351,14 +351,14 @@ Item {
 
                         Rectangle {
                             width: parent.width
-                            implicitHeight: log132Col.implicitHeight + 20
+                            implicitHeight: log131Col.implicitHeight + 20
                             radius: Theme.radiusMd
                             color: Theme.bgInput
                             border.color: Theme.borderDim
                             border.width: 1
 
                             Column {
-                                id: log132Col
+                                id: log131Col
                                 anchors.fill: parent
                                 anchors.margins: 12
                                 spacing: 8
@@ -370,7 +370,7 @@ Item {
                                         color: Theme.accent
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "v1.3.2"
+                                            text: "v1.3.1"
                                             color: "#07090e"
                                             font.pixelSize: 11
                                             font.weight: Font.Bold
@@ -394,51 +394,8 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: I18n.language === "tr"
-                                          ? "• RAM Dostu Toplu İndirme: 'Hepsi Aynı Anda' modunda eşzamanlı işlem sınırı en fazla 3'e sabitlendi; büyük çalma listelerinde RAM patlaması ve donma tamamen giderildi\n• Gelişmiş Şarkı Eşleştirme & SoundCloud Yedeği: Çoklu sanatçı isimleri sadeleştirilip resmi stüdyo kayıtları (+süre eşleşmesi) önceliklendirildi; YouTube'da bulunamayan parçalar otomatik SoundCloud'dan indirilir\n• Dil Sadeleştirme & Dokümantasyon: Ukraynaca dil paketi kaldırıldı (Türkçe / İngilizce), README.md güncellendi"
-                                          : "• RAM-Safe Batch Downloading: Capped concurrent downloads to 3 in 'All at Once' mode, eliminating RAM spikes and freezes on large playlists\n• Studio Audio Matching & SoundCloud Fallback: Added multi-artist query simplification, official Topic/duration scoring, and automatic SoundCloud fallback for tracks unavailable on YouTube\n• Localization Cleanup: Removed Ukrainian locale (now English & Turkish) and updated README.md"
-                                    color: Theme.textSecondary
-                                    font.pixelSize: 11
-                                    font.family: Theme.fontFamily
-                                    lineHeight: 1.45
-                                    wrapMode: Text.WordWrap
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            width: parent.width
-                            implicitHeight: log131Col.implicitHeight + 20
-                            radius: Theme.radiusMd
-                            color: Theme.bgInput
-                            border.color: Theme.borderDim
-                            border.width: 1
-
-                            Column {
-                                id: log131Col
-                                anchors.fill: parent
-                                anchors.margins: 12
-                                spacing: 8
-
-                                Row {
-                                    spacing: 8
-                                    Rectangle {
-                                        width: 58; height: 20; radius: 4
-                                        color: Theme.borderBright
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "v1.3.1"
-                                            color: Theme.textPrimary
-                                            font.pixelSize: 11
-                                            font.weight: Font.Bold
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    width: parent.width
-                                    text: I18n.language === "tr"
-                                          ? "• Spotify Çalma Listesi & Albüm İndirme: Spotify playlist ve albüm linkleri yapıştırıldığında tüm şarkılar seçim listesiyle açılır, tek tek veya toplu halde MP3 (320k) / M4A olarak indirilebilir\n• Desteklenen Platformlar Paneli: Ayarlar → Tanılama & Hakkında kartına 27 platformun canlı durum göstergesi (yeşil/kırmızı nokta), tek tıkla siteye gitme ve canlı erişim testi eklendi"
-                                          : "• Spotify Playlist & Album Batch Download: Paste any Spotify playlist or album URL to pick individual tracks or download the entire list in MP3 (320k) / M4A\n• Supported Platforms Status Grid: Added 27 supported platforms directly inside Diagnostics & About with live green/red status dots, one-click site links, and live connectivity test"
+                                          ? "• Spotify Çalma Listesi & Albüm İndirme: Spotify playlist ve albüm linkleri yapıştırıldığında tüm şarkılar seçim listesiyle açılır; çoklu sanatçı sadeleştirme, süre eşleştirme ve otomatik SoundCloud yedeği ile MP3 (320k) / M4A indirilir\n• RAM Dostu Toplu İndirme: Eşzamanlı indirme sınırı en fazla 3'e sabitlendi; büyük çalma listelerinde RAM patlaması ve donma tamamen giderildi\n• Desteklenen Platformlar Paneli: Ayarlar → Tanılama & Hakkında kartına 27 platformun canlı durum noktası (yeşil/kırmızı), tek tıkla siteye gitme ve canlı erişim testi eklendi\n• Dil Sadeleştirme: Ukraynaca dil paketi kaldırıldı (Türkçe / İngilizce)"
+                                          : "• Spotify Playlist & Album Batch Download: Paste any Spotify playlist or album URL to download individual or all tracks in MP3 (320k) / M4A with studio audio scoring, multi-artist cleanup, and automatic SoundCloud fallback\n• RAM-Safe Batch Queue: Capped concurrent downloads to 3 in 'All at Once' mode, eliminating RAM spikes on large playlists\n• Supported Platforms Grid: Added 27 platforms directly inside Diagnostics & About with live green/red status dots, one-click links, and live reachability tests\n• Localization Cleanup: Removed Ukrainian locale (now English & Turkish)"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily

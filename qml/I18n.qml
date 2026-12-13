@@ -10,7 +10,7 @@ QtObject {
     readonly property var translations: ({
         "en": {
             "appName": "YuYuInstaller",
-            "appVersion": "v1.3.2 Pro",
+            "appVersion": "v1.3.1 Pro",
             "appSubtitle": "Media Downloader & Converter",
             
             "navDownloader": "Downloader",
@@ -130,7 +130,7 @@ QtObject {
             "missingStatus": "Missing",
             "aboutTitle": "About YuYuInstaller",
             "aboutDesc": "YuYuInstaller is a modern Windows media downloader and converter built with C++20, Qt 6 Quick / QML, FFmpeg, and yt-dlp for high-performance direct streaming and 320 kbps audio extraction.",
-            "aboutVersion": "Version 1.3.2 Pro • Hardware-Accelerated QML Interface",
+            "aboutVersion": "Version 1.3.1 Pro • Hardware-Accelerated QML Interface",
             "updateSection": "Application Updates",
             "updateSubtitle": "Keep YuYuInstaller updated with the latest improvements.",
             "currentVersionLabel": "Installed Version",
@@ -257,7 +257,7 @@ QtObject {
         },
         "tr": {
             "appName": "YuYuInstaller",
-            "appVersion": "v1.3.2 Pro",
+            "appVersion": "v1.3.1 Pro",
             "appSubtitle": "Medya İndirici & Dönüştürücü",
 
             "navDownloader": "İndirici",
@@ -377,7 +377,7 @@ QtObject {
             "missingStatus": "Bulunamadı",
             "aboutTitle": "YuYuİnstaller Hakkında",
             "aboutDesc": "YuYuİnstaller; C++20, Qt 6 Quick / QML, FFmpeg ve yt-dlp ile güçlendirilmiş, yüksek performanslı yeni nesil medya indirme ve ses dönüştürme yazılımıdır.",
-            "aboutVersion": "Sürüm 1.3.2 Pro • Donanım Hızlandırmalı QML Arayüzü",
+            "aboutVersion": "Sürüm 1.3.1 Pro • Donanım Hızlandırmalı QML Arayüzü",
             "updateSection": "Uygulama Güncellemeleri",
             "updateSubtitle": "YuYuİnstaller'ı resmi depodan en son sürümle güncel tutun.",
             "currentVersionLabel": "Yüklü Sürüm",
