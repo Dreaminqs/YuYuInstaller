@@ -37,7 +37,6 @@ Item {
                 NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
             }
 
-            // Welcome & Title (Ortalanmış ve Ferah)
             Column {
                 width: parent.width
                 spacing: 8
@@ -62,7 +61,6 @@ Item {
                 }
             }
 
-            // URL Input Area
             UrlInputField {
                 id: urlInputField
                 width: parent.width
@@ -73,7 +71,6 @@ Item {
                 }
             }
 
-            // Error banner (if any)
             Rectangle {
                 id: errorBanner
                 visible: root.currentErrorMessage.length > 0
@@ -122,7 +119,6 @@ Item {
                 }
             }
 
-            // Quality & Format Selector (visible when url is analyzed)
             QualitySelector {
                 id: qualityBox
                 width: parent.width

@@ -91,7 +91,6 @@ void Downloader::setSpeedLimitMBps(int mbps) {
 void Downloader::start() {
     if (m_isRunning) return;
 
-    // Ensure target folder exists
     QFileInfo fi(m_targetPath);
     QDir().mkpath(fi.absolutePath());
 
@@ -245,7 +244,6 @@ void Downloader::cancel() {
     }
     cleanup();
 
-    // Remove partially downloaded file
     m_outputFile.remove();
     emit downloadCancelled(m_id);
 }
@@ -408,7 +406,6 @@ void Downloader::onFinished() {
         return;
     }
 
-    // Flush any pending buffered data in reply and write buffer
     if (m_outputFile.isOpen()) {
         QByteArray chunk = m_reply->readAll();
         if (!chunk.isEmpty()) {

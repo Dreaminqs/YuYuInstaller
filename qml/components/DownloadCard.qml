@@ -29,7 +29,6 @@ Rectangle {
         anchors.margins: 16
         spacing: 14
 
-        // Icon / Thumbnail Box
         Rectangle {
             id: thumbBox
             width: 68
@@ -64,13 +63,11 @@ Rectangle {
             }
         }
 
-        // Center Content: Info & Progress
         Column {
             width: parent.width - thumbBox.width - 14 - actionButtons.width - 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
 
-            // Top Line: Title & Status Badge
             Row {
                 width: parent.width
                 spacing: 8
@@ -131,7 +128,6 @@ Rectangle {
                 }
             }
 
-            // Progress Bar
             ProgressBarCustom {
                 width: parent.width
                 value: model.progress
@@ -140,7 +136,6 @@ Rectangle {
                 barColorEnd: (model.status === "Completed") ? "#34D399" : ((model.status === "Converting") ? Theme.accentPink : ((model.status === "Queued") ? Theme.accent : Theme.accentPurple))
             }
 
-            // Stats Line (Downloaded, Speed, ETA, Percentage)
             Row {
                 width: parent.width
                 spacing: 12
@@ -218,13 +213,11 @@ Rectangle {
             }
         }
 
-        // Action Buttons (Up / Down / Pause / Resume / Cancel / Show in Explorer)
         Row {
             id: actionButtons
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
 
-            // Move Up (▲)
             Rectangle {
                 visible: queueModel.totalDownloadCount > 1
                 opacity: index > 0 ? 1.0 : 0.25
@@ -257,7 +250,6 @@ Rectangle {
                 }
             }
 
-            // Move Down (▼)
             Rectangle {
                 visible: queueModel.totalDownloadCount > 1
                 opacity: index < (queueModel.totalDownloadCount - 1) ? 1.0 : 0.25
@@ -290,7 +282,6 @@ Rectangle {
                 }
             }
 
-            // Open Folder (When completed)
             Rectangle {
                 visible: model.status === "Completed"
                 width: 34
@@ -341,7 +332,6 @@ Rectangle {
                 }
             }
 
-            // View Error Log (When failed)
             Rectangle {
                 visible: model.status === "Failed"
                 width: 34
@@ -391,7 +381,6 @@ Rectangle {
                 }
             }
 
-            // Pause / Resume / Retry (When downloading, paused, queued, or failed)
             Rectangle {
                 visible: model.status === "Downloading" || model.status === "Paused" || model.status === "Queued" || model.status === "Failed"
                 width: 34
@@ -423,12 +412,10 @@ Rectangle {
                 ToolTip.text: I18n.t("retryDownload")
                 ToolTip.delay: 300
 
-                // Sleek Vector Pause / Play Icon (No emojis)
                 Item {
                     anchors.centerIn: parent
                     width: 14; height: 14
 
-                    // Pause Icon (Two crisp vertical bars)
                     Row {
                         anchors.centerIn: parent
                         spacing: 3
@@ -448,7 +435,6 @@ Rectangle {
                         }
                     }
 
-                    // Resume / Play Icon (Crisp vector triangle)
                     Canvas {
                         id: playIconCanvas
                         anchors.fill: parent
@@ -472,7 +458,6 @@ Rectangle {
                 }
             }
 
-            // Cancel / Remove
             Rectangle {
                 width: 34
                 height: 34

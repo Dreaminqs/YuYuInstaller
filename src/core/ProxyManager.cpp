@@ -40,7 +40,6 @@ void ProxyManager::initAutoPool() {
 }
 
 void ProxyManager::fetchLiveProxies() {
-    // Deprecated: YuYuInstaller now uses dedicated embedded Cloudflare WARP (usque MASQUE tunnel).
 }
 
 QString ProxyManager::proxyUrl() const {
@@ -230,7 +229,6 @@ void ProxyManager::markWarpActive(const QString &location) {
 }
 
 void ProxyManager::handleWarpProcessExit(QProcess *proc) {
-    // Ignore exit notifications from processes we already replaced / stopped.
     if (proc != m_warpProcess) return;
 
     m_warpProcess = nullptr;
@@ -264,9 +262,6 @@ void ProxyManager::failWarpTunnel(const QString &message) {
 void ProxyManager::startWarpTunnel() {
     if (m_warpRunning || m_autoConnecting) return;
 
-    // Preferred engine: usque (MASQUE over HTTP/2 + TLS, TCP 443).
-    // eduroam and most campus networks drop WireGuard UDP traffic (warp-plus completes the
-    // handshake but every data packet is filtered), while TCP 443 is always allowed.
     const QString usquePath = findUsqueExecutable();
     if (!usquePath.isEmpty()) {
         startUsqueTunnel(usquePath);
@@ -344,7 +339,6 @@ void ProxyManager::startUsqueTunnel(const QString &exePath) {
         return;
     }
 
-    // First run: register a free Cloudflare WARP device (one-time, stored in AppData)
     m_autoStatusMessage = "Cloudflare WARP hesabı oluşturuluyor...";
     emit autoStatusMessageChanged();
 
@@ -390,7 +384,6 @@ void ProxyManager::launchUsqueSocks(const QString &exePath, const QString &confi
             m_usqueVerifying = true;
             m_autoStatusMessage = "WARP tüneli doğrulanıyor...";
             emit autoStatusMessageChanged();
-            // Small delay if triggered on 'SOCKS proxy listening' so '--always-reconnect' finishes TLS handshake
             const int delayMs = text.contains("Connected to MASQUE server") ? 50 : 600;
             QTimer::singleShot(delayMs, this, [this, session]() {
                 verifyUsqueTunnel(session, 1);
@@ -410,7 +403,6 @@ void ProxyManager::launchUsqueSocks(const QString &exePath, const QString &confi
     args << "-d" << "1.1.1.1" << "-d" << "1.0.0.1";
     proc->start(exePath, args);
 
-    // Hard timeout for the whole connect + verify sequence
     QTimer::singleShot(45000, this, [this, session]() {
         if (session != m_warpSession || m_warpRunning || !m_autoConnecting) return;
         failWarpTunnel("WARP tüneli kurulamadı (Cloudflare'a TCP 443 üzerinden ulaşılamadı).");
@@ -420,8 +412,6 @@ void ProxyManager::launchUsqueSocks(const QString &exePath, const QString &confi
 void ProxyManager::verifyUsqueTunnel(int session, int attempt) {
     if (session != m_warpSession || m_warpRunning || !m_warpProcess) return;
 
-    // usque connects lazily on first traffic, so a real request through the proxy both
-    // establishes the tunnel and proves that traffic actually flows through Cloudflare.
     QNetworkAccessManager *nam = new QNetworkAccessManager(this);
     nam->setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, "127.0.0.1", 40000));
 
@@ -536,7 +526,6 @@ void ProxyManager::stopAutoTunnel() {
 void ProxyManager::loadSettings() {
     QSettings s;
     s.beginGroup("Proxy");
-    // ALWAYS start with VPN / Proxy disabled on app launch (user enables manually when desired)
     m_enabled = false;
     m_proxyMode = s.value("mode", ModeAutoVPN).toInt();
     m_host = s.value("host", "127.0.0.1").toString();
@@ -587,7 +576,6 @@ void ProxyManager::testConnection() {
     QNetworkReply *reply = m_testNam->get(req);
     reply->ignoreSslErrors();
 
-    // 5-second timeout
     QTimer *timeoutTimer = new QTimer(reply);
     timeoutTimer->setSingleShot(true);
     connect(timeoutTimer, &QTimer::timeout, reply, [reply]() {

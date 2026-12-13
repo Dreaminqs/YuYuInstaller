@@ -17,7 +17,6 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 24
 
-            // Header
             Column {
                 spacing: 4
                 Text {
@@ -35,7 +34,6 @@ Item {
                 }
             }
 
-            // Main Application Updates Card (User Screenshot)
             Rectangle {
                 width: parent.width
                 implicitHeight: updateCardCol.implicitHeight + 40
@@ -53,7 +51,6 @@ Item {
                     Row {
                         spacing: 8
 
-                        // Animated green indicator dot with breathing pulse
                         Item {
                             width: 12; height: 12
                             anchors.verticalCenter: parent.verticalCenter
@@ -198,7 +195,6 @@ Item {
                         }
                     }
 
-                    // Progress Bar during download
                     Column {
                         width: parent.width
                         spacing: 6
@@ -238,7 +234,6 @@ Item {
                         }
                     }
 
-                    // Changelog / Release Notes
                     Rectangle {
                         width: parent.width
                         implicitHeight: Math.min(notesText.implicitHeight + 16, 120)
@@ -264,7 +259,6 @@ Item {
                 }
             }
 
-            // Update Logs & Changelog Card
             Rectangle {
                 width: parent.width
                 implicitHeight: changelogCol.implicitHeight + 40
@@ -303,7 +297,6 @@ Item {
                         }
                     }
 
-                    // GitHub Release Notes (if body is supplied by release author)
                     Rectangle {
                         width: parent.width
                         implicitHeight: remoteNotesCol.implicitHeight + 20
@@ -352,12 +345,10 @@ Item {
                         }
                     }
 
-                    // Version Timeline / Logs
                     Column {
                         width: parent.width
                         spacing: 10
 
-                        // v1.3.0 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log130Col.implicitHeight + 20
@@ -416,7 +407,6 @@ Item {
                             }
                         }
 
-                        // v1.2.9 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log129Col.implicitHeight + 20
@@ -462,7 +452,6 @@ Item {
                             }
                         }
 
-                        // v1.2.8 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log128Col.implicitHeight + 20
@@ -508,7 +497,6 @@ Item {
                             }
                         }
 
-                        // v1.2.7 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log127Col.implicitHeight + 20
@@ -554,7 +542,6 @@ Item {
                             }
                         }
 
-                        // v1.2.6 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log126Col.implicitHeight + 20
@@ -600,7 +587,6 @@ Item {
                             }
                         }
 
-                        // v1.2.5 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log125Col.implicitHeight + 20
@@ -646,7 +632,6 @@ Item {
                             }
                         }
 
-                        // v1.2.4 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log124Col.implicitHeight + 20
@@ -688,7 +673,6 @@ Item {
                             }
                         }
 
-                        // v1.2.3 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log123Col.implicitHeight + 20
@@ -732,7 +716,6 @@ Item {
                             }
                         }
 
-                        // v1.2.0 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log120Col.implicitHeight + 20
@@ -776,7 +759,6 @@ Item {
                             }
                         }
 
-                        // v1.1.9 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log119Col.implicitHeight + 20
@@ -820,7 +802,6 @@ Item {
                             }
                         }
 
-                        // v1.1.8 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log118Col.implicitHeight + 20
@@ -864,7 +845,6 @@ Item {
                             }
                         }
 
-                        // v1.1.7 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log117Col.implicitHeight + 20
@@ -908,7 +888,6 @@ Item {
                             }
                         }
 
-                        // v1.1.6 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log116Col.implicitHeight + 20
@@ -952,7 +931,6 @@ Item {
                             }
                         }
 
-                        // v1.1.5 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log115Col.implicitHeight + 20
@@ -996,7 +974,6 @@ Item {
                             }
                         }
 
-                        // v1.1.4 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log114Col.implicitHeight + 20
@@ -1040,7 +1017,6 @@ Item {
                             }
                         }
 
-                        // v1.1.3 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log113Col.implicitHeight + 20
@@ -1084,7 +1060,6 @@ Item {
                             }
                         }
 
-                        // v1.1.2 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log112Col.implicitHeight + 20
@@ -1128,7 +1103,6 @@ Item {
                             }
                         }
 
-                        // v1.1.1 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log111Col.implicitHeight + 20
@@ -1172,7 +1146,6 @@ Item {
                             }
                         }
 
-                        // v1.1.0 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log110Col.implicitHeight + 20
@@ -1216,7 +1189,6 @@ Item {
                             }
                         }
 
-                        // v1.0.9 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log109Col.implicitHeight + 20
@@ -1260,7 +1232,6 @@ Item {
                             }
                         }
 
-                        // v1.0.8 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log108Col.implicitHeight + 20
@@ -1304,7 +1275,6 @@ Item {
                             }
                         }
 
-                        // v1.0.7 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log107Col.implicitHeight + 20
@@ -1348,7 +1318,6 @@ Item {
                             }
                         }
 
-                        // v1.0.6 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log106Col.implicitHeight + 20
@@ -1392,7 +1361,6 @@ Item {
                             }
                         }
 
-                        // v1.0.5 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log105Col.implicitHeight + 20
@@ -1436,7 +1404,6 @@ Item {
                             }
                         }
 
-                        // v1.0.4 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log104Col.implicitHeight + 20
@@ -1480,7 +1447,6 @@ Item {
                             }
                         }
 
-                        // v1.0.3 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log103Col.implicitHeight + 20
@@ -1524,7 +1490,6 @@ Item {
                             }
                         }
 
-                        // v1.0.2 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log102Col.implicitHeight + 20
@@ -1568,7 +1533,6 @@ Item {
                             }
                         }
 
-                        // v1.0.1 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log101Col.implicitHeight + 20
@@ -1612,7 +1576,6 @@ Item {
                             }
                         }
 
-                        // v1.0.0 Pro
                         Rectangle {
                             width: parent.width
                             implicitHeight: log100Col.implicitHeight + 20

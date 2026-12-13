@@ -28,7 +28,6 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 22
 
-            // Page Header
             Column {
                 spacing: 4
                 Text {
@@ -46,9 +45,6 @@ Item {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════════
-            // GROUP 1: GENERAL (Language + Video Background)
-            // ═══════════════════════════════════════════════════════════
             Column {
                 width: parent.width
                 spacing: 8
@@ -74,7 +70,6 @@ Item {
                         id: generalCol
                         width: parent.width
 
-                        // Row 1: Display Language
                         Item {
                             width: parent.width
                             height: 108
@@ -201,7 +196,6 @@ Item {
                                         }
                                     }
 
-                                    // Українська
                                     Rectangle {
                                         width: (parent.width - 20) / 3
                                         height: 38
@@ -251,7 +245,6 @@ Item {
                             }
                         }
 
-                        // Thin divider
                         Rectangle {
                             width: parent.width - 36
                             height: 1
@@ -259,7 +252,6 @@ Item {
                             color: Theme.borderDim
                         }
 
-                        // Row 2: Video Background Toggle
                         Item {
                             width: parent.width
                             height: 62
@@ -327,9 +319,6 @@ Item {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════════
-            // GROUP 2: STORAGE (Download Folder)
-            // ═══════════════════════════════════════════════════════════
             Column {
                 width: parent.width
                 spacing: 8
@@ -422,9 +411,7 @@ Item {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════════
             // GROUP 3: CORE ENGINES (FFmpeg + yt-dlp + C++20 in one grouped card)
-            // ═══════════════════════════════════════════════════════════
             Column {
                 width: parent.width
                 spacing: 8
@@ -527,7 +514,6 @@ Item {
                             color: Theme.borderDim
                         }
 
-                        // Engine Row 2: yt-dlp
                         Item {
                             width: parent.width
                             height: 68
@@ -604,7 +590,6 @@ Item {
                             color: Theme.borderDim
                         }
 
-                        // Engine Row 3: C++20 Turbo Stream
                         Item {
                             width: parent.width
                             height: 68
@@ -694,9 +679,6 @@ Item {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════════
-            // GROUP 4: SYSTEM & ABOUT (Diagnostics + Architecture Info)
-            // ═══════════════════════════════════════════════════════════
             Column {
                 width: parent.width
                 spacing: 8
@@ -722,7 +704,6 @@ Item {
                         id: sysCol
                         width: parent.width
 
-                        // Row 1: Diagnostics
                         Item {
                             width: parent.width
                             height: 68
@@ -864,7 +845,6 @@ Item {
                             color: Theme.borderDim
                         }
 
-                        // Row 2: About
                         Item {
                             width: parent.width
                             implicitHeight: aboutCol.implicitHeight + 28

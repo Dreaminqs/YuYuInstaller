@@ -33,7 +33,6 @@ class ProxyManager : public QObject {
     Q_PROPERTY(QString testMessage READ testMessage NOTIFY testMessageChanged)
     Q_PROPERTY(QString proxyUrl READ proxyUrl NOTIFY proxyUrlChanged)
 
-    // Auto In-App VPN Properties
     Q_PROPERTY(bool autoConnecting READ isAutoConnecting NOTIFY autoConnectingChanged)
     Q_PROPERTY(bool autoConnected READ isAutoConnected NOTIFY autoConnectedChanged)
     Q_PROPERTY(QString autoLocation READ autoLocation NOTIFY autoLocationChanged)
@@ -43,7 +42,6 @@ class ProxyManager : public QObject {
     Q_PROPERTY(QString autoProtocol READ autoProtocol NOTIFY autoProtocolChanged)
     Q_PROPERTY(QString autoExitIp READ autoExitIp NOTIFY autoExitIpChanged)
 
-    // Embedded WARP Engine Properties
     Q_PROPERTY(bool warpRunning READ isWarpRunning NOTIFY warpRunningChanged)
     Q_PROPERTY(bool warpAvailable READ isWarpAvailable NOTIFY warpAvailableChanged)
 
@@ -78,7 +76,6 @@ public:
     QString testMessage() const { return m_testMessage; }
     QString proxyUrl() const;
 
-    // Auto VPN Getters
     bool isAutoConnecting() const { return m_autoConnecting; }
     bool isAutoConnected() const { return m_autoConnected; }
     QString autoLocation() const { return m_autoLocation; }
@@ -88,7 +85,6 @@ public:
     QString autoProtocol() const { return m_autoIsSocks5 ? "SOCKS5" : "HTTP"; }
     QString autoExitIp() const { return m_autoExitIp; }
 
-    // Embedded WARP Getters & Methods
     bool isWarpRunning() const { return m_warpRunning; }
     bool isWarpAvailable() const;
     static QString findWarpExecutable();
@@ -110,7 +106,6 @@ public slots:
     void saveSettings();
     void testConnection();
 
-    // Auto In-App VPN Slots
     void startAutoTunnel();
     void switchAutoTunnelNode();
     void stopAutoTunnel();
@@ -127,7 +122,6 @@ signals:
     void testMessageChanged();
     void proxyUrlChanged();
 
-    // Auto VPN Signals
     void autoConnectingChanged();
     void autoConnectedChanged();
     void autoLocationChanged();
@@ -137,7 +131,6 @@ signals:
     void autoProtocolChanged();
     void autoExitIpChanged();
 
-    // WARP Signals
     void warpRunningChanged();
     void warpAvailableChanged();
 
@@ -162,7 +155,6 @@ private:
     int m_testStatus{StatusNone};
     QString m_testMessage{""};
 
-    // Auto In-App VPN State
     bool m_autoConnecting{false};
     bool m_autoConnected{false};
     QString m_autoHost{""};
@@ -182,12 +174,9 @@ private:
     QNetworkAccessManager *m_fetchNam{nullptr};
     QElapsedTimer m_timer;
 
-    // Embedded WARP Process
     QProcess *m_warpProcess{nullptr};
     bool m_warpRunning{false};
 
-    // MASQUE (usque) engine: Cloudflare WARP over HTTP/2 + TLS on TCP 443.
-    // Works on restrictive networks (eduroam, campus/corporate Wi-Fi) that block WireGuard UDP.
     QProcess *m_usqueRegProcess{nullptr};
     int m_warpSession{0};
     bool m_usqueVerifying{false};

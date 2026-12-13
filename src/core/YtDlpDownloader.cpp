@@ -168,7 +168,6 @@ void YtDlpDownloader::start() {
         }
         args << "--merge-output-format" << "mp4";
     } else {
-        // High quality video with merged audio (Best available)
         if (isSeparateAudioHls) {
             args << "--audio-multistreams";
             args << "-f" << "bv*+ba[format_id^=aud-]/bv*+ba/b";
@@ -178,12 +177,10 @@ void YtDlpDownloader::start() {
         args << "--merge-output-format" << "mp4";
     }
 
-    // Output template: use %(ext)s so yt-dlp correctly writes the target extension without duplication
     QFileInfo fi(m_targetPath);
     QString templatePath = fi.dir().filePath(fi.completeBaseName() + ".%(ext)s");
     args << "-o" << templatePath;
 
-    // Progress template: DOWNLOAD_PROGRESS:percent|speed|eta|downloaded_bytes|total_bytes|total_bytes_estimate
     args << "--progress-template" << "DOWNLOAD_PROGRESS:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s";
 
     args << encodedUrl;
@@ -260,7 +257,6 @@ void YtDlpDownloader::cancel() {
         m_process = nullptr;
     }
 
-    // Clean up partial files if any
     QString partFile = m_targetPath + ".part";
     if (QFile::exists(partFile)) {
         QFile::remove(partFile);
@@ -312,7 +308,6 @@ void YtDlpDownloader::onReadyReadStandardError() {
 void YtDlpDownloader::parseOutputLine(const QString &line) {
     if (line.isEmpty()) return;
 
-    // Detect errors from yt-dlp output
     if (line.contains("ERROR:", Qt::CaseInsensitive)) {
         int idx = line.indexOf("ERROR:", 0, Qt::CaseInsensitive);
         if (idx != -1) {
@@ -341,7 +336,6 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
         return;
     }
 
-    // Intermediate status before first progress line so UI does not stay stuck on "Starting..."
     if (line.contains("Downloading m3u8", Qt::CaseInsensitive) ||
         line.contains("Downloading webpage", Qt::CaseInsensitive) ||
         line.contains("Total fragments:", Qt::CaseInsensitive)) {
@@ -351,7 +345,6 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
         return;
     }
 
-    // Pattern 1: Custom progress template
     if (line.startsWith("DOWNLOAD_PROGRESS:")) {
         QString data = line.mid(18).trimmed();
         QStringList parts = data.split('|');
@@ -398,7 +391,6 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
         }
     }
 
-    // Pattern 2: Standard yt-dlp [download] 45.2% of ~12.34MiB at 2.45MiB/s ETA 00:05
     static const QRegularExpression dlRegex(R"(\[download\]\s+([\d\.]+)%\s+of\s+~?\s*([^\s]+)\s+at\s+([^\s]+)\s+ETA\s+([^\s]+))");
     auto dlMatch = dlRegex.match(line);
     if (dlMatch.hasMatch()) {
@@ -429,7 +421,6 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
     if (success) {
         m_progress = 100.0;
 
-        // Verify destination file exists and get real completed size
         QString finalPath = m_targetPath;
         if (!QFile::exists(finalPath)) {
             QFileInfo fi(m_targetPath);

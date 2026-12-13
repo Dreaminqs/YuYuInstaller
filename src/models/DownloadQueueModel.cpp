@@ -119,7 +119,6 @@ void DownloadQueueModel::updateProgress(const QString &id, double progress, cons
     if (effTotal <= 0 && it.totalBytes > 0) {
         effTotal = it.totalBytes;
     }
-    // Estimate total from progress if not known yet
     if (effTotal <= 0 && it.progress > 0.5 && it.bytesDownloaded > 0) {
         effTotal = static_cast<qint64>((it.bytesDownloaded * 100.0) / it.progress);
     }
@@ -222,7 +221,6 @@ void DownloadQueueModel::openFileFolder(const QString &id) {
     QString path = m_items.at(idx).destinationPath;
     QFileInfo fi(path);
 #ifdef Q_OS_WIN
-    // Select the file in Windows Explorer
     QStringList args;
     args << "/select," << QDir::toNativeSeparators(fi.absoluteFilePath());
     QProcess::startDetached("explorer.exe", args);

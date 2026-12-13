@@ -45,7 +45,6 @@ ApplicationWindow {
         color: "#0a0d13"
     }
 
-    // Looping Video Background Layer (Direct Hardware Accelerated)
     VideoBackground {
         id: bgVideo
         anchors.fill: parent
@@ -54,7 +53,6 @@ ApplicationWindow {
         targetFps: 45
     }
 
-    // Okunabilirlik karartması: videoyu boğmadan metinleri netleştiren dengeli katman
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -65,7 +63,6 @@ ApplicationWindow {
         }
     }
 
-    // Subtle ambient gradient background glow
     Rectangle {
         width: 420
         height: 420
@@ -88,9 +85,6 @@ ApplicationWindow {
         color: Theme.accent
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // Custom Glass Title Bar (Frameless Seamless Window Header)
-    // ═══════════════════════════════════════════════════════════════
     Rectangle {
         id: customTitleBar
         anchors.top: parent.top
@@ -102,7 +96,6 @@ ApplicationWindow {
 
         // Native Windows HTCAPTION handles dragging, Aero Snap (top/left/right) and double-click maximize
 
-        // Center Subtle Title
         Text {
             anchors.centerIn: parent
             text: I18n.t("appName") + " - " + I18n.t("appSubtitle")
@@ -111,14 +104,12 @@ ApplicationWindow {
             font.family: Theme.fontFamily
         }
 
-        // Right Window Controls (Minimize, Maximize / Restore, Close)
         Row {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             spacing: 0
 
-            // Minimize
             Rectangle {
                 width: 46
                 height: parent.height
@@ -141,7 +132,6 @@ ApplicationWindow {
                 }
             }
 
-            // Maximize / Restore
             Rectangle {
                 width: 46
                 height: parent.height
@@ -164,7 +154,6 @@ ApplicationWindow {
                 }
             }
 
-            // Close
             Rectangle {
                 width: 46
                 height: parent.height
@@ -194,7 +183,6 @@ ApplicationWindow {
             }
         }
 
-        // Bottom frosted divider line
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -210,14 +198,12 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
 
-        // Sidebar
         Sidebar {
             id: sidebarNav
             height: parent.height
             width: 220
         }
 
-        // Main View Stack (Lazy-loaded via Loader on first visit for 2x faster startup)
         Item {
             width: parent.width - sidebarNav.width
             height: parent.height
@@ -259,7 +245,6 @@ ApplicationWindow {
         }
     }
 
-    // Floating Update Notification Card (HUD Toast with Live Download Progress)
     Rectangle {
         id: updateBanner
         property bool dismissed: false
@@ -284,7 +269,6 @@ ApplicationWindow {
             anchors.margins: 12
             spacing: 10
 
-            // Header Row: Pulsing LED, Title, and Clean Vector Close Button
             Item {
                 width: parent.width
                 height: 20
@@ -296,7 +280,6 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
 
-                    // Pulsing Status Dot
                     Item {
                         width: 10; height: 10
                         anchors.verticalCenter: parent.verticalCenter
@@ -333,7 +316,6 @@ ApplicationWindow {
                     }
                 }
 
-                // Clean Vector Close Button (No emoji)
                 Item {
                     id: closeBtnItem
                     width: 20; height: 20
@@ -374,7 +356,6 @@ ApplicationWindow {
                 }
             }
 
-            // State A: Download in Progress with Live Bar
             Column {
                 width: parent.width
                 spacing: 6
@@ -404,7 +385,6 @@ ApplicationWindow {
                     }
                 }
 
-                // Progress Bar
                 Rectangle {
                     width: parent.width
                     height: 6
@@ -423,7 +403,6 @@ ApplicationWindow {
                 }
             }
 
-            // State B: Idle / Ready to Update
             Item {
                 width: parent.width
                 height: 28
@@ -441,7 +420,6 @@ ApplicationWindow {
                     elide: Text.ElideRight
                 }
 
-                // Update Now Action Button
                 Rectangle {
                     id: updateBtnRect
                     anchors.right: parent.right
@@ -479,9 +457,6 @@ ApplicationWindow {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    // Exit Confirmation Dialog for Active Downloads
-    // ═══════════════════════════════════════════════════════════════
     Rectangle {
         id: exitConfirmDialog
         anchors.fill: parent
@@ -489,7 +464,6 @@ ApplicationWindow {
         z: 15000
         visible: false
 
-        // Block clicks underneath modal
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -514,7 +488,6 @@ ApplicationWindow {
                 anchors.margins: 24
                 spacing: 16
 
-                // Header with alert badge
                 Row {
                     spacing: 14
                     Rectangle {
@@ -562,12 +535,10 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
 
-                // Action Buttons
                 Column {
                     width: parent.width
                     spacing: 10
 
-                    // 1. Download in Background (Minimize)
                     Rectangle {
                         width: parent.width
                         height: 38
@@ -601,7 +572,6 @@ ApplicationWindow {
                         }
                     }
 
-                    // 2. Pause All and Exit
                     Rectangle {
                         width: parent.width
                         height: 38
@@ -635,7 +605,6 @@ ApplicationWindow {
                         }
                     }
 
-                    // 3. Cancel
                     Rectangle {
                         width: parent.width
                         height: 34
@@ -665,7 +634,6 @@ ApplicationWindow {
         }
     }
 
-    // Outer window border (when not maximized)
     Rectangle {
         anchors.fill: parent
         color: "transparent"
@@ -675,42 +643,36 @@ ApplicationWindow {
         enabled: false
     }
 
-    // Resize handles for frameless window
     Item {
         id: resizeHandles
         anchors.fill: parent
         enabled: window.visibility !== Window.Maximized
         z: 2000
 
-        // Left
         MouseArea {
             anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
             anchors.topMargin: 8; anchors.bottomMargin: 8; width: 6
             cursorShape: Qt.SizeHorCursor
             onPressed: window.startSystemResize(Qt.LeftEdge)
         }
-        // Right
         MouseArea {
             anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
             anchors.topMargin: 8; anchors.bottomMargin: 8; width: 6
             cursorShape: Qt.SizeHorCursor
             onPressed: window.startSystemResize(Qt.RightEdge)
         }
-        // Top
         MouseArea {
             anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
             anchors.leftMargin: 8; anchors.rightMargin: 8; height: 4
             cursorShape: Qt.SizeVerCursor
             onPressed: window.startSystemResize(Qt.TopEdge)
         }
-        // Bottom
         MouseArea {
             anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
             anchors.leftMargin: 8; anchors.rightMargin: 8; height: 6
             cursorShape: Qt.SizeVerCursor
             onPressed: window.startSystemResize(Qt.BottomEdge)
         }
-        // Corners
         MouseArea {
             anchors.top: parent.top; anchors.left: parent.left; width: 8; height: 8
             cursorShape: Qt.SizeFDiagCursor

@@ -62,7 +62,6 @@ void UpdateManager::onCheckReplyFinished() {
     if (m_checkReply->error() != QNetworkReply::NoError) {
         int httpCode = m_checkReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (httpCode == 404) {
-            // No releases created yet on repository
             m_statusMessage = "Your version is up to date.";
             m_updateAvailable = false;
         } else {
@@ -246,14 +245,12 @@ void UpdateManager::onDownloadFinished() {
         emit statusMessageChanged();
         emit updateDownloadFinished(true, m_tempFilePath);
 
-        // Execute installer with silent and close parameters
         QString nativePath = QDir::toNativeSeparators(m_tempFilePath);
         QStringList args;
         args << "/VERYSILENT" << "/SUPPRESSMSGBOXES" << "/NORESTART" << "/CLOSEAPPLICATIONS" << "/CURRENTUSER";
 
         bool started = QProcess::startDetached(nativePath, args);
         if (started) {
-            // Close app to allow seamless update
             QTimer::singleShot(1500, []() {
                 QCoreApplication::quit();
             });

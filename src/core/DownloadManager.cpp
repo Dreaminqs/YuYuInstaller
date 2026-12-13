@@ -259,7 +259,6 @@ void DownloadManager::loadQueueState() {
         }
         item.createdTime = QDateTime::fromString(obj["createdTime"].toString(), Qt::ISODate);
 
-        // Check if file partially exists on disk to ensure accurate byte count
         if (item.status == "Paused") {
             qint64 actualSize = 0;
             if (QFile::exists(item.destinationPath)) {
@@ -427,7 +426,6 @@ void DownloadManager::pauseActiveDownloadsExcept(const QString &keepId) {
 }
 
 void DownloadManager::startTask(const QueuedTask &task) {
-    // Check if this task is an unresolved anime episode page URL (OpenAnime, Animecix, or Diziwatch)
     QString lowerTaskUrl = task.url.toLower();
     bool isUnresolvedAnimePage =
         (lowerTaskUrl.contains("openani.me/anime/") && !lowerTaskUrl.contains(".mp4") && !lowerTaskUrl.contains(".m3u8")) ||
@@ -470,7 +468,6 @@ void DownloadManager::startTask(const QueuedTask &task) {
 
         ytDownloader->start();
     } else {
-        // Direct HTTP download
         QString downloadPath = task.finalFilePath;
         QString targetDir = QFileInfo(task.finalFilePath).absolutePath();
         if (task.isAudioOnly && !task.url.toLower().endsWith(".mp3")) {
@@ -541,7 +538,6 @@ void DownloadManager::addBatchEpisodeDownloads(const QVariantList &episodes, con
     bool isAudioOnly = formatId.startsWith("audio_");
     QString extension = isAudioOnly ? (formatId.contains("m4a") ? ".m4a" : ".mp3") : ".mp4";
 
-    // When batch-adding multiple episodes, limit initial concurrent starts to 2 so servers don't rate-limit
     int maxParallelBatch = m_sequentialMode ? 1 : 2;
 
     for (const QVariant &v : episodes) {
@@ -643,7 +639,6 @@ void DownloadManager::checkNextQueueItem() {
 
     int activeCount = countActiveDownloads();
 
-    // If active count exceeds the limit (e.g. user lowered limit or switched to sequential), pause excess from the bottom
     if (activeCount > limit) {
         for (int i = m_queueModel.rowCount() - 1; i >= 0 && activeCount > limit; --i) {
             DownloadItem it = m_queueModel.getItemAt(i);
@@ -654,7 +649,6 @@ void DownloadManager::checkNextQueueItem() {
         }
     }
 
-    // If active count is below limit, start next queued/paused tasks from top to bottom
     for (int i = 0; i < m_queueModel.rowCount() && activeCount < limit; ++i) {
         DownloadItem it = m_queueModel.getItemAt(i);
         if (it.status == "Queued" || it.status == "Paused") {
@@ -687,7 +681,6 @@ QString DownloadManager::sanitizeFileName(const QString &name) const {
         safe.replace(ch, '_');
     }
 
-    // Strip out common redundant extensions from raw title to avoid name.mp4.mp4
     if (safe.endsWith(".mp4", Qt::CaseInsensitive)) safe.chop(4);
     else if (safe.endsWith(".mp3", Qt::CaseInsensitive)) safe.chop(4);
     else if (safe.endsWith(".m4a", Qt::CaseInsensitive)) safe.chop(4);
@@ -711,7 +704,6 @@ void DownloadManager::addDownload(const QString &url, const QString &title, cons
 
     QString safeBaseName = sanitizeFileName(title);
 
-    // Collision check: prevent overwriting existing files with same name
     QString finalFileName = safeBaseName + extension;
     int counter = 1;
     while (QFile::exists(targetDir + "/" + finalFileName)) {

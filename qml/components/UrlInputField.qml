@@ -36,7 +36,6 @@ Item {
             anchors.bottomMargin: 8
             spacing: 12
 
-            // Link Vector Icon
             Item {
                 width: 20; height: 20
                 anchors.verticalCenter: parent.verticalCenter
@@ -49,17 +48,14 @@ Item {
                         ctx.lineWidth = 1.8;
                         ctx.lineCap = "round";
 
-                        // Left link loop
                         ctx.beginPath();
                         ctx.arc(7.5, 10, 3.8, Math.PI * 0.5, Math.PI * 1.5);
                         ctx.stroke();
 
-                        // Right link loop
                         ctx.beginPath();
                         ctx.arc(12.5, 10, 3.8, -Math.PI * 0.5, Math.PI * 0.5);
                         ctx.stroke();
 
-                        // Center connecting bar
                         ctx.beginPath();
                         ctx.moveTo(7, 10);
                         ctx.lineTo(13, 10);
@@ -68,7 +64,6 @@ Item {
                 }
             }
 
-            // Input Field
             TextInput {
                 id: textInput
                 width: parent.width - 248
@@ -99,7 +94,6 @@ Item {
                 }
             }
 
-            // Paste Button (Ghost Outline Style — secondary action)
             Rectangle {
                 id: pasteBtn
                 width: 76
@@ -139,13 +133,11 @@ Item {
                 }
             }
 
-            // Analyze Button (Tatlı Glowing Neon Pill)
             Item {
                 width: 114
                 height: 42
                 anchors.verticalCenter: parent.verticalCenter
 
-                // Soft neon aura glow behind the button
                 Rectangle {
                     anchors.centerIn: parent
                     width: parent.width + 6

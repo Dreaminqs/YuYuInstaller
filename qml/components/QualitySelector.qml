@@ -179,12 +179,10 @@ Rectangle {
         anchors.margins: 20
         spacing: 16
 
-        // Header: Thumbnail & Title & Metadata
         Row {
             width: parent.width
             spacing: 14
 
-            // Media Thumbnail Preview
             Rectangle {
                 width: 72
                 height: 48
@@ -228,12 +226,10 @@ Rectangle {
                 width: parent.width - 86
                 spacing: 4
 
-                // Video Title (Click to Edit or Leave As Is)
                 Item {
                     width: parent.width
                     height: root.isEditingTitle ? 32 : 24
 
-                    // Display Mode (Click to Rename)
                     Rectangle {
                         id: titleDisplayArea
                         visible: !root.isEditingTitle
@@ -270,7 +266,6 @@ Rectangle {
                                 elide: Text.ElideMiddle
                             }
 
-                            // Edit Badge
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: titleHover.hovered ? 60 : 18
@@ -301,7 +296,6 @@ Rectangle {
                         }
                     }
 
-                    // Edit Mode (Inline Input with Save / Cancel)
                     Rectangle {
                         id: titleEditArea
                         visible: root.isEditingTitle
@@ -340,7 +334,6 @@ Rectangle {
                                 }
                             }
 
-                            // Confirm Button (✓)
                             Rectangle {
                                 width: 24; height: 24
                                 radius: 4
@@ -364,7 +357,6 @@ Rectangle {
                                 }
                             }
 
-                            // Cancel Button (✕)
                             Rectangle {
                                 width: 24; height: 24
                                 radius: 4
@@ -437,7 +429,6 @@ Rectangle {
             color: Theme.borderDim
         }
 
-        // Section: Format / Quality Options
         Text {
             text: I18n.t("chooseQuality")
             color: Theme.textSecondary
@@ -450,7 +441,6 @@ Rectangle {
             width: parent.width
             spacing: 12
 
-            // Option 1: Video (MP4)
             Rectangle {
                 id: videoCard
                 width: (parent.width - 12) / 2
@@ -510,7 +500,6 @@ Rectangle {
                 }
             }
 
-            // Option 2: Audio Only (MP3)
             Rectangle {
                 id: audioCard
                 width: (parent.width - 12) / 2
@@ -571,7 +560,6 @@ Rectangle {
             }
         }
 
-        // Sub-Options: Resolution (if MP4) or Bitrate (if MP3)
         Column {
             width: parent.width
             spacing: 8
@@ -592,7 +580,6 @@ Rectangle {
                 }
             }
 
-            // Video Qualities Pills (Dynamic by Video Source & Resolution)
             Flow {
                 width: parent.width
                 spacing: 8
@@ -631,7 +618,6 @@ Rectangle {
                 }
             }
 
-            // Audio Bitrates Pills
             Row {
                 width: parent.width
                 spacing: 8
@@ -675,7 +661,6 @@ Rectangle {
             }
         }
 
-        // Section: Anime Episode Batch Selector (Visible when anime series has multiple episodes)
         Column {
             id: epBatchCol
             width: parent.width
@@ -750,13 +735,11 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
 
-                    // Inline Season Selector Buttons when seasons fit comfortably in one row
                     Repeater {
                         model: epBatchCol.showInlineSeasons ? epBatchCol.availableSeasonsList : []
                         delegate: seasonPillDelegate
                     }
 
-                    // Select All button
                     Rectangle {
                         id: selAllBtn
                         height: 24
@@ -780,7 +763,6 @@ Rectangle {
                         }
                     }
 
-                    // Reset to 1st button
                     Rectangle {
                         id: clrAllBtn
                         height: 24
@@ -806,7 +788,6 @@ Rectangle {
                 }
             }
 
-            // Wrapped Season Selector Strip (for multi-season series with 6-20+ seasons so it never overlaps the header)
             Flickable {
                 visible: epBatchCol.availableSeasonsList.length > 1 && !epBatchCol.showInlineSeasons
                 width: parent.width
@@ -875,7 +856,6 @@ Rectangle {
                                     anchors.centerIn: parent
                                     spacing: 6
 
-                                    // Checkbox Box with Checkmark
                                     Rectangle {
                                         width: 14; height: 14; radius: 4
                                         color: checked ? Theme.accent : "transparent"
@@ -909,12 +889,10 @@ Rectangle {
             }
         }
 
-        // Section: Save Folder & Start Download
         Row {
             width: parent.width
             spacing: 12
 
-            // Folder path (Clickable & auto-saves default location)
             Rectangle {
                 id: folderBox
                 width: parent.width - 160
@@ -953,7 +931,6 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
-                    // Change badge button
                     Rectangle {
                         id: changeChip
                         height: 24
@@ -979,12 +956,10 @@ Rectangle {
                 }
             }
 
-            // Start Download Button (Tatlı Glowing Pill)
             Item {
                 width: 156
                 height: 44
 
-                // Soft neon aura glow behind
                 Rectangle {
                     anchors.centerIn: parent
                     width: parent.width + 8

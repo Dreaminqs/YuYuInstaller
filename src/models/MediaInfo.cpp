@@ -112,4 +112,3 @@ void MediaInfo::setAvailableEpisodes(const QVariantList &episodes) {
     }
 }
 
-

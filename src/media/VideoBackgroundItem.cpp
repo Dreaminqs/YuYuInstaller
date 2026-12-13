@@ -23,9 +23,7 @@
 #include <QUrl>
 #include <QDebug>
 
-// ═══════════════════════════════════════════════════════════════
 // VideoDecoderWorker (runs on its own thread)
-// ═══════════════════════════════════════════════════════════════
 
 VideoDecoderWorker::VideoDecoderWorker(QObject *parent)
     : QObject(parent)
@@ -103,7 +101,6 @@ void VideoDecoderWorker::open(const QString &path, int targetFps) {
 
     setTargetFps(targetFps);
 
-    // Show the first frame immediately, even if paused.
     m_inFlight.store(false);
     readNextFrame();
     restartTimer();
@@ -152,7 +149,6 @@ void VideoDecoderWorker::closeMedia() {
 }
 
 void VideoDecoderWorker::tick() {
-    // Drop frames if the GUI hasn't consumed the previous one yet (never queue up).
     if (m_inFlight.load()) return;
     readNextFrame();
 }
@@ -170,7 +166,6 @@ void VideoDecoderWorker::readNextFrame() {
         0, &streamIndex, &flags, &timestamp, &pSample);
 
     if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
-        // Rewind to start for a seamless loop
         PROPVARIANT var;
         PropVariantInit(&var);
         var.vt = VT_I8;
@@ -219,9 +214,7 @@ void VideoDecoderWorker::readNextFrame() {
     pSample->Release();
 }
 
-// ═══════════════════════════════════════════════════════════════
 // VideoBackgroundItem (GUI thread + GPU texture rendering)
-// ═══════════════════════════════════════════════════════════════
 
 VideoBackgroundItem::VideoBackgroundItem(QQuickItem *parent)
     : QQuickItem(parent)
@@ -275,7 +268,6 @@ void VideoBackgroundItem::setSource(const QString &source) {
 
     const QString path = resolvePath(m_source);
     QMetaObject::invokeMethod(m_worker, "setPlaying", Qt::QueuedConnection, Q_ARG(bool, m_playing));
-    // Blocking call on initial source load so frame #1 is already decoded before the window shows (no blank flash)
     if (m_frame.isNull()) {
         QMetaObject::invokeMethod(m_worker, "open", Qt::BlockingQueuedConnection,
                                   Q_ARG(QString, path), Q_ARG(int, m_targetFps));
@@ -331,7 +323,6 @@ QSGNode *VideoBackgroundItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeD
         node = window()->createImageNode();
         node->setOwnsTexture(true);
         node->setFiltering(QSGTexture::Linear);
-        // Prime with a dummy 1x1 texture so setTexture() never runs with a null initial state
         QImage dummy(1, 1, QImage::Format_RGB32);
         dummy.fill(QColor("#0a0d13"));
         node->setTexture(window()->createTextureFromImage(dummy));
@@ -339,14 +330,12 @@ QSGNode *VideoBackgroundItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeD
     }
 
     if (m_frameDirty) {
-        // Upload to GPU; scaling is done by the GPU, not the CPU.
         QSGTexture *texture = window()->createTextureFromImage(m_frame);
         node->setTexture(texture);   // node owns the texture and frees the previous one
         node->markDirty(QSGNode::DirtyMaterial);
         m_frameDirty = false;
     }
 
-    // Aspect-fill: crop the source so it covers the whole item (like PreserveAspectCrop)
     const qreal iw = m_frame.width();
     const qreal ih = m_frame.height();
     const qreal itemAspect = bounds.width() / bounds.height();

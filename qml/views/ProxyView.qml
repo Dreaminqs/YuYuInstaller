@@ -17,7 +17,6 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 22
 
-            // Header Section
             Column {
                 spacing: 4
                 Text {
@@ -39,9 +38,6 @@ Item {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════════
-            // UNIFIED HERO CARD: Cloudflare WARP Tunnel Controller
-            // ═══════════════════════════════════════════════════════════
             Rectangle {
                 width: parent.width
                 implicitHeight: heroCol.implicitHeight + 40
@@ -62,7 +58,6 @@ Item {
                     anchors.margins: 20
                     spacing: 16
 
-                    // Top Row: Pulsing LED + Title & Status + Action Button
                     Item {
                         width: parent.width
                         height: 48
@@ -72,7 +67,6 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 14
 
-                            // Pulsing Status Indicator
                             Item {
                                 width: 36; height: 36
                                 anchors.verticalCenter: parent.verticalCenter
@@ -117,7 +111,6 @@ Item {
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
 
-                                    // Subtle status pill
                                     Rectangle {
                                         height: 20
                                         width: warpBadgeTxt.implicitWidth + 14
@@ -173,7 +166,6 @@ Item {
                             }
                         }
 
-                        // Action Button: Solid Cyan when disconnected, Ghost/Outline when connected (red only on hover)
                         Rectangle {
                             width: 132; height: 38
                             radius: Theme.radiusMd
@@ -231,19 +223,16 @@ Item {
                         }
                     }
 
-                    // Divider line
                     Rectangle {
                         width: parent.width
                         height: 1
                         color: Theme.borderDim
                     }
 
-                    // 4-Column Telemetry Strip (Always visible, clean single source of truth)
                     Row {
                         width: parent.width
                         spacing: 12
 
-                        // Col 1: Protocol
                         Column {
                             width: (parent.width - 36) / 4
                             spacing: 3
@@ -266,7 +255,6 @@ Item {
                             }
                         }
 
-                        // Col 2: Local Endpoint
                         Column {
                             width: (parent.width - 36) / 4
                             spacing: 3
@@ -289,7 +277,6 @@ Item {
                             }
                         }
 
-                        // Col 3: Exit IP
                         Column {
                             width: (parent.width - 36) / 4
                             spacing: 3
@@ -315,7 +302,6 @@ Item {
                             }
                         }
 
-                        // Col 4: Scope
                         Column {
                             width: (parent.width - 36) / 4
                             spacing: 3
@@ -339,9 +325,6 @@ Item {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════════
-            // 3-COLUMN COMPACT FEATURE HIGHLIGHTS
-            // ═══════════════════════════════════════════════════════════
             Column {
                 width: parent.width
                 spacing: 8
@@ -359,7 +342,6 @@ Item {
                     width: parent.width
                     spacing: 12
 
-                    // Feature Card 1: Campus & Eduroam
                     Rectangle {
                         width: (parent.width - 24) / 3
                         height: 138
@@ -426,7 +408,6 @@ Item {
                         }
                     }
 
-                    // Feature Card 2: App-Isolated
                     Rectangle {
                         width: (parent.width - 24) / 3
                         height: 138
@@ -489,7 +470,6 @@ Item {
                         }
                     }
 
-                    // Feature Card 3: Zero Setup
                     Rectangle {
                         width: (parent.width - 24) / 3
                         height: 138

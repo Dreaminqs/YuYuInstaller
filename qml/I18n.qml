@@ -9,12 +9,10 @@ QtObject {
 
     readonly property var translations: ({
         "en": {
-            // General
             "appName": "YuYuInstaller",
             "appVersion": "v1.3.0 Pro",
             "appSubtitle": "Media Downloader & Converter",
             
-            // Sidebar
             "navDownloader": "Downloader",
             "navQueue": "Download Queue",
             "navUpdates": "Updates",
@@ -23,7 +21,6 @@ QtObject {
             "activeDownloads": "Active",
             "ready": "Ready",
 
-            // Dashboard
             "dashTitle": "Media Downloader & Converter",
             "dashSubtitle": "Paste any video or audio URL, select your desired quality, and download at maximum speed.",
             "urlPlaceholder": "Paste URL from YouTube, Animecix, Vidmoly, TikTok, Instagram, Twitter...",
@@ -62,7 +59,6 @@ QtObject {
             "feature2Title": "320 kbps MP3 Converter",
             "feature2Desc": "Integrated FFmpeg processor seamlessly extracts studio-quality MP3 and AAC audio directly from videos.",
 
-            // Queue
             "queueTitle": "Download Queue",
             "queueSubtitle": "%1 active • Total %2 items",
             "clearFinished": "Clear Finished",
@@ -95,7 +91,6 @@ QtObject {
             "retryDownload": "Retry",
             "remainingPrefix": "Remaining: ",
 
-            // Exit Confirmation Dialog
             "exitConfirmTitle": "Active Downloads in Progress",
             "exitConfirmSubtitle": "Protection against accidental termination",
             "exitConfirmMessage": "Closing the application will interrupt %1 running download(s). What would you like to do?",
@@ -104,7 +99,6 @@ QtObject {
             "exitConfirmCancel": "Cancel",
             "trayNotificationBackground": "YuYuInstaller is continuing downloads in the system tray. Click the tray icon to restore.",
 
-            // Settings
             "settingsTitle": "Settings & Preferences",
             "settingsSubtitle": "Customize language, download directory, and media processing engine.",
             "diagnosticsSection": "Diagnostics & Error Log",
@@ -152,7 +146,6 @@ QtObject {
             "updateBannerTitle": "YuYuInstaller %1 is available!",
             "updateBannerAction": "Update Now",
 
-            // Proxy & Privacy View
             "proxyTitle": "Proxy & Privacy",
             "proxySubtitle": "Bypass campus/firewall blocks and keep your downloads 100% private",
             "proxyStatusCardTitle": "Tunnel Network Status",
@@ -264,12 +257,10 @@ QtObject {
             "log100_1": "Initial Pro release: hardware video background & 4K media engine"
         },
         "tr": {
-            // General
             "appName": "YuYuInstaller",
             "appVersion": "v1.3.0 Pro",
             "appSubtitle": "Medya İndirici & Dönüştürücü",
 
-            // Sidebar
             "navDownloader": "İndirici",
             "navQueue": "İndirme Kuyruğu",
             "navUpdates": "Güncellemeler",
@@ -278,7 +269,6 @@ QtObject {
             "activeDownloads": "Aktif",
             "ready": "Hazır",
 
-            // Dashboard
             "dashTitle": "Medya İndirici & Dönüştürücü",
             "dashSubtitle": "Video veya ses bağlantısını yapıştırın, kaliteyi seçin ve maksimum hızda indirin.",
             "urlPlaceholder": "YouTube, Animecix, Vidmoly, TikTok, Instagram, Twitter veya medya bağlantısı yapıştırın...",
@@ -317,7 +307,6 @@ QtObject {
             "feature2Title": "320 kbps MP3 Dönüştürücü",
             "feature2Desc": "Entegre FFmpeg işlemcisi videolardan stüdyo kalitesinde MP3 ses çıkarır.",
 
-            // Queue
             "queueTitle": "İndirme Kuyruğu",
             "queueSubtitle": "%1 aktif • Toplam %2 öğe",
             "clearFinished": "Bitenleri Temizle",
@@ -350,7 +339,6 @@ QtObject {
             "retryDownload": "Tekrar Dene",
             "remainingPrefix": "Kalan: ",
 
-            // Kapanma Onay Diyalogu
             "exitConfirmTitle": "Aktif İndirmeler Devam Ediyor",
             "exitConfirmSubtitle": "Yanlışlıkla kapanmaya karşı koruma",
             "exitConfirmMessage": "Uygulamayı kapatmak devam eden %1 indirmeyi durduracaktır. Ne yapmak istersiniz?",
@@ -359,7 +347,6 @@ QtObject {
             "exitConfirmCancel": "Vazgeç",
             "trayNotificationBackground": "YuYuInstaller sistem tepsisinde indirmeye devam ediyor. Açmak için simgeye tıklayın.",
 
-            // Settings
             "settingsTitle": "Ayarlar ve Tercihler",
             "settingsSubtitle": "Uygulama dilini, indirme klasörünü ve medya işleme araçlarını özelleştirin.",
             "diagnosticsSection": "Tanılama ve Hata Günlüğü",
@@ -407,7 +394,6 @@ QtObject {
             "updateBannerTitle": "YuYuİnstaller %1 sürümü yayınlandı!",
             "updateBannerAction": "Şimdi Güncelle",
 
-            // Proxy & Gizlilik Görünümü
             "proxyTitle": "Proxy & Gizlilik",
             "proxySubtitle": "Ağ ve güvenlik duvarı engellerini aşın, açık ağlarda hedef site adını gizleyin",
             "proxyStatusCardTitle": "Tünel Ağ Durumu",
@@ -519,12 +505,10 @@ QtObject {
             "log100_1": "İlk Pro sürüm: Donanım hızlandırmalı video arka planı ve 4K medya indirme motoru"
         },
         "uk": {
-            // General
             "appName": "YuYuInstaller",
             "appVersion": "v1.3.0 Pro",
             "appSubtitle": "Завантажувач та конвертер медіа",
 
-            // Sidebar
             "navDownloader": "Завантажувач",
             "navQueue": "Черга завантажень",
             "navUpdates": "Оновлення",
@@ -533,7 +517,6 @@ QtObject {
             "activeDownloads": "Активні",
             "ready": "Готово",
 
-            // Dashboard
             "dashTitle": "Завантажувач та конвертер медіа",
             "dashSubtitle": "Вставте посилання на відео або аудіо, виберіть бажану якість та завантажуйте на максимальній швидкості.",
             "urlPlaceholder": "Вставте посилання з YouTube, Animecix, Vidmoly, TikTok, Instagram, Twitter...",
@@ -572,7 +555,6 @@ QtObject {
             "feature2Title": "Конвертер MP3 320 кбіт/с",
             "feature2Desc": "Вбудований процесор FFmpeg бездоганно витягує аудіо MP3 та AAC студійної якості безпосередньо з відео.",
 
-            // Queue
             "queueTitle": "Черга завантажень",
             "queueSubtitle": "%1 активних • Всього %2 файлів",
             "clearFinished": "Очистити завершені",
@@ -605,7 +587,6 @@ QtObject {
             "retryDownload": "Повторити",
             "remainingPrefix": "Залишилось: ",
 
-            // Діалог підтвердження виходу
             "exitConfirmTitle": "Триває активне завантаження",
             "exitConfirmSubtitle": "Захист від випадкового закриття",
             "exitConfirmMessage": "Закриття програми перерве %1 активне(-их) завантаження(-нь). Що ви хочете зробити?",
@@ -614,7 +595,6 @@ QtObject {
             "exitConfirmCancel": "Скасувати",
             "trayNotificationBackground": "YuYuInstaller продовжує завантаження в системному треї. Натисніть піктограму, щоб відкрити.",
 
-            // Settings
             "settingsTitle": "Налаштування та параметри",
             "settingsSubtitle": "Налаштуйте мову інтерфейсу, папку завантажень та рушії обробки медіа.",
             "diagnosticsSection": "Діагностика та журнал помилок",
@@ -662,7 +642,6 @@ QtObject {
             "updateBannerTitle": "Доступна нова версія YuYuInstaller %1!",
             "updateBannerAction": "Оновити зараз",
 
-            // Проксі та захист
             "proxyTitle": "Проксі та захист",
             "proxySubtitle": "Обхід блокувань та приховування доменів у відкритих мережах",
             "proxyStatusCardTitle": "Статус мережевого тунелю",

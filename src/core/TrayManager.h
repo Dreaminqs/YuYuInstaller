@@ -26,7 +26,6 @@ public:
     Q_INVOKABLE void updateToolTip(const QString &tip);
     Q_INVOKABLE void showNotification(const QString &title, const QString &message);
 
-    // Reliable frameless window state controls
     Q_INVOKABLE void minimizeWindow();
     Q_INVOKABLE void toggleMaximizeWindow();
     Q_INVOKABLE void restoreTargetWindow();

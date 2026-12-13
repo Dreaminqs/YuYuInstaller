@@ -190,49 +190,41 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
 
     QString lower = trimmed.toLower();
 
-    // 0. Diziwatch series / anime / movies automated resolver
     if (lower.contains("diziwatch.app") || lower.contains("diziwatch.net") || lower.contains("diziwatch.com")) {
         startDiziwatchResolve(url);
         return;
     }
 
-    // 0.01 Pichive stream player iframe
     if (lower.contains("pichive.online/")) {
         startPichiveResolve(url, "Diziwatch Stream", "");
         return;
     }
 
-    // 0.02 SonAnime automated URL resolver
     if (lower.contains("sonanime.com/anime/") || lower.contains("sonanime.com/")) {
         startSonanimeResolve(url);
         return;
     }
 
-    // 0.03 OpenAnime automated URL resolver
     if (lower.contains("openani.me/")) {
         startOpenaniResolve(url);
         return;
     }
 
-    // 0.04 PlayMogo / Doodstream automated player resolver
     if (lower.contains("playmogo.com/") || lower.contains("doodstream.") || lower.contains("dood.") || lower.contains("ds2play.")) {
         startPlaymogoResolve(url);
         return;
     }
 
-    // 0. Animecix automated URL resolver
     if (lower.contains("animecix.tv") || lower.contains("animecix.com") || lower.contains("animecix.net")) {
         startAnimecixResolve(url);
         return;
     }
 
-    // 0.05 AniArsiv automated URL resolver
     if (lower.contains("aniarsiv.com")) {
         startAniarsivResolve(url);
         return;
     }
 
-    // 0.06 HiAnimes (hianimes.se) & ZokoAnime stream resolver
     if (lower.contains("hianimes.se") || lower.contains("hianimes.")) {
         startHianimesResolve(url);
         return;
@@ -242,13 +234,11 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
         return;
     }
 
-    // 0.07 TurkAnime TV (turkanime.to) automated URL resolver
     if (lower.contains("turkanime.to") || lower.contains("turkanimetv.")) {
         startTurkanimeResolve(url);
         return;
     }
 
-    // 0.1 Tau Video direct embed link
     if (lower.contains("tau-video.xyz/embed/")) {
         QRegularExpression tauRe(R"(tau-video\.xyz/embed/([a-f0-9]{24}))", QRegularExpression::CaseInsensitiveOption);
         auto m = tauRe.match(trimmed);
@@ -258,13 +248,11 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
         }
     }
 
-    // 0.2 Spotify music track resolver
     if (lower.contains("spotify.com/")) {
         startSpotifyResolve(url);
         return;
     }
 
-    // 0.3 Embedded Ajax stream player link
     if (lower.contains("play.php") || (lower.contains("canlitv") && lower.contains("vid="))) {
         QUrlQuery q(url);
         QString vid = q.queryItemValue("vid");
@@ -279,7 +267,6 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
         }
     }
 
-    // 1. YouTube & Direct social media & streaming video platforms
     if (lower.contains("youtube.com") || lower.contains("youtu.be") ||
         lower.contains("instagram.com") || lower.contains("tiktok.com") ||
         lower.contains("twitter.com") || lower.contains("x.com") ||
@@ -296,7 +283,6 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
         return;
     }
 
-    // 2. Direct HLS Stream (.m3u8)
     if (lower.contains(".m3u8")) {
         QString baseName = QFileInfo(url.path()).completeBaseName();
         if (baseName.isEmpty() || baseName.toLower() == "master" || baseName.toLower() == "playlist" || baseName.toLower() == "index") {
@@ -306,14 +292,11 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
         return;
     }
 
-    // 3. Direct Video / Audio file
     if (lower.endsWith(".mp4") || lower.endsWith(".mp3") || lower.endsWith(".webm") || lower.endsWith(".mkv") || lower.endsWith(".m4a")) {
         startDirectProbe(url);
         return;
     }
 
-    // 4. Any Web Page (Animecix, Vidmoly, Sibnet, streaming platforms, etc.)
-    // First, scrape the webpage HTML with intelligent video sniffer
     startWebPageScrape(url);
 }
 
@@ -491,7 +474,6 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
 
             QString baseHost = QString("%1://%2").arg(url.scheme().isEmpty() ? "https" : url.scheme(), url.host().isEmpty() ? "diziwatch.app" : url.host());
 
-            // Pattern 1: /dizi/<slug>/sezon-<S>/bolum-<E> (both full https://... and relative /dizi/... in HTML or JSON-LD)
             QRegularExpression modernRe(R"(((?:https?://(?:www\.)?diziwatch\.(?:app|net|com))?/dizi/[a-zA-Z0-9_\-]+/sezon-(\d+)/bolum-(\d+)))", QRegularExpression::CaseInsensitiveOption);
             auto itM = modernRe.globalMatch(html);
             while (itM.hasNext()) {
@@ -508,7 +490,6 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
                 }
             }
 
-            // Pattern 2: Classic /<slug>-<S>-sezon-<E>-bolum...
             QRegularExpression classicRe(R"(href=["']((?:https?://(?:www\.)?diziwatch\.(?:app|net|com))?/[^"'/]*?(\d+)-sezon-(\d+)-bolum[^"']*?)["'])", QRegularExpression::CaseInsensitiveOption);
             auto itC = classicRe.globalMatch(html);
             while (itC.hasNext()) {
@@ -553,7 +534,6 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
         };
 
         if (k.isEmpty() || ciphertext.isEmpty() || ivHex.isEmpty() || saltHex.isEmpty()) {
-            // Check if this is a Diziwatch main anime series page (e.g. https://diziwatch.app/dizi/jigokuraku)
             QVariantList epList = parseDiziwatchEpisodes(title);
             if (!epList.isEmpty()) {
                 m_pendingEpisodes = epList;
@@ -568,7 +548,6 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
             return;
         }
 
-        // Also collect all episode links on the current episode page so the user can batch-select episodes
         if (m_pendingEpisodes.isEmpty()) {
             QVariantList epList = parseDiziwatchEpisodes(title);
             if (epList.size() > 1) {
@@ -626,7 +605,6 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
 
         QString html = QString::fromUtf8(data);
 
-        // Case 1: New NP Player (window.NP_CONFIG = { ... })
         QRegularExpression npRe(R"(window\.NP_CONFIG\s*=\s*(\{.*?\});\s*(?:window|var|<))", QRegularExpression::DotMatchesEverythingOption);
         auto mNp = npRe.match(html);
         if (mNp.hasMatch()) {
@@ -681,7 +659,6 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
             }
         }
 
-        // Case 2: Classic Player (openPlayer('...', ...))
         QRegularExpression opRe(R"(openPlayer\s*\(\s*['"]([^'"]+)['"])");
         auto mOp = opRe.match(html);
         if (mOp.hasMatch()) {
@@ -693,7 +670,6 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
             return;
         }
 
-        // Case 3: Direct master m3u8 in HTML script
         QRegularExpression directMasterRe(R"raw("(https?://[^"]+/nm\.php\?v=[^"]+)")raw");
         auto mDm = directMasterRe.match(html);
         if (mDm.hasMatch()) {
@@ -710,7 +686,6 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
             return;
         }
 
-        // If none matched, report error specifically without falling back to yt-dlp probe
         emit analysisError("Video akisi (Pichive oynatici) cozulemedi.");
         m_isAnalyzing = false;
         emit analyzingChanged();
@@ -879,7 +854,6 @@ void UrlAnalyzer::startSonanimeResolve(const QUrl &url) {
                 QJsonArray episodes = rootObj.value("episodes").toArray();
                 if (!episodes.isEmpty()) {
                     QJsonObject matchedEp;
-                    // First try exact match on season and episode
                     for (const QJsonValue &eVal : episodes) {
                         QJsonObject ep = eVal.toObject();
                         int s = ep.value("anime_season").toInt();
@@ -890,7 +864,6 @@ void UrlAnalyzer::startSonanimeResolve(const QUrl &url) {
                         }
                     }
 
-                    // If not found, try matching just episode number
                     if (matchedEp.isEmpty()) {
                         for (const QJsonValue &eVal : episodes) {
                             QJsonObject ep = eVal.toObject();
@@ -962,7 +935,6 @@ void UrlAnalyzer::startSonanimeResolve(const QUrl &url) {
                         m_currentInfo->setMaxHeight(maxHeight);
                         m_currentInfo->setAvailableHeights(availableHeights);
 
-                        // Build full episode list for batch selection in QualitySelector
                         struct SonEpEntry {
                             int season;
                             int ep;
@@ -1075,7 +1047,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
         if (statusCode >= 200 && statusCode < 400 && !data.isEmpty()) {
             QString html = QString::fromUtf8(data);
 
-            // 1. Anime Title (Search in animeMeta snippet)
             QString animeName;
             int idxMeta = html.indexOf("animeMeta:{");
             if (idxMeta != -1) {
@@ -1103,7 +1074,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
                 if (!animeName.isEmpty()) animeName[0] = animeName[0].toUpper();
             }
 
-            // 2. Poster / Banner
             QString poster;
             QRegularExpression bannerRe(R"(banner\s*:\s*["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
             auto bnm = bannerRe.match(html);
@@ -1115,7 +1085,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
                 if (avm.hasMatch()) poster = avm.captured(1).trimmed();
             }
 
-            // 3. Episode name
             QString epName;
             QRegularExpression epNameRe(R"(episodeData\s*:\s*\{[^}]*?name\s*:\s*["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
             auto epm = epNameRe.match(html);
@@ -1123,7 +1092,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
                 epName = epm.captured(1).trimmed();
             }
 
-            // 4. CDN link
             QString cdnLink;
             QRegularExpression cdnRe(R"((?:CDN_LINK|DOWNLOAD_LINK)\s*:\s*["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
             auto cdnM = cdnRe.match(html);
@@ -1137,7 +1105,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
                 }
             }
 
-            // 5. Files: files:[{...}, {...}, ...]
             int idxFiles = html.indexOf("files:[");
             QString bestFile;
             int maxHeight = 0;
@@ -1148,7 +1115,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
                 int endFiles = html.indexOf(']', idxFiles);
                 QString filesStr = (endFiles != -1) ? html.mid(idxFiles, endFiles - idxFiles + 1) : html.mid(idxFiles, 1500);
 
-                // Match each object { ... } inside files array
                 QRegularExpression objRe(R"(\{([^{}]+)\})");
                 auto it = objRe.globalMatch(filesStr);
                 while (it.hasNext()) {
@@ -1206,7 +1172,6 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
                 m_currentInfo->setMaxHeight(maxHeight);
                 m_currentInfo->setAvailableHeights(availableHeights);
 
-                // Extract all seasons and episodes from OpenAnime's seasons:[{season_number:1,name:"Season 1",episode_count:12}, ...] array
                 struct OaSeasonInfo { int seasonNum; int epCount; };
                 QList<OaSeasonInfo> oaSeasons;
                 QSet<int> seenOaSeasons;
@@ -1395,7 +1360,6 @@ void UrlAnalyzer::startPlaymogoResolve(const QUrl &url) {
         if (statusCode >= 200 && statusCode < 400 && !data.isEmpty()) {
             QString html = QString::fromUtf8(data);
 
-            // Extract title
             QString title;
             QRegularExpression titleRe(R"(<title[^>]*>(.*?)</title>)", QRegularExpression::CaseInsensitiveOption);
             auto tm = titleRe.match(html);
@@ -1405,7 +1369,6 @@ void UrlAnalyzer::startPlaymogoResolve(const QUrl &url) {
                 title = title.trimmed();
             }
 
-            // Extract thumbnail
             QString thumb;
             QRegularExpression thumbRe(R"(splash/([a-zA-Z0-9_.]+\.(?:jpg|png|webp)))", QRegularExpression::CaseInsensitiveOption);
             auto thm = thumbRe.match(html);
@@ -1417,7 +1380,6 @@ void UrlAnalyzer::startPlaymogoResolve(const QUrl &url) {
             QRegularExpression passRe(R"((?:/pass_md5/|/pass/)[a-zA-Z0-9\-_/]+)", QRegularExpression::CaseInsensitiveOption);
             auto pm = passRe.match(html);
 
-            // Extract token
             QString token;
             QRegularExpression tokenRe(R"((?:token\s*=\s*['"]|makePlay\(\)[^}]+token=)([a-zA-Z0-9]+))", QRegularExpression::CaseInsensitiveOption);
             auto tkm = tokenRe.match(html);
@@ -1477,7 +1439,6 @@ void UrlAnalyzer::startAnimecixResolve(const QUrl &url) {
     int targetEp = (episodeNum > 0) ? episodeNum : 1;
     bool isEpisodeSpecific = (seasonNum > 0 || episodeNum > 0);
 
-    // Step 1: Query batch-download/{titleId}/episodes to extract title, episode name, and poster
     QString episodesApiUrl = QString("https://animecix.tv/secure/batch-download/%1/episodes").arg(titleId);
     QNetworkRequest request((QUrl(episodesApiUrl)));
     request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
@@ -1582,7 +1543,6 @@ void UrlAnalyzer::startAnimecixResolve(const QUrl &url) {
             }
         }
 
-        // If tauId was identified from poster, save it
         QString directTauId = tauId;
 
         auto processVideoCandidates = [this, animeTitle, targetSeason, targetEp, episodeName, poster, directTauId](const QJsonArray &candidates) -> bool {
@@ -1643,7 +1603,6 @@ void UrlAnalyzer::startAnimecixResolve(const QUrl &url) {
             return false;
         };
 
-        // Step 2: Query secure/episode-videos?titleId={titleId}&season={targetSeason}&episode={targetEp} directly (fast single-request lookup)
         QString epVideosUrl = QString("https://animecix.tv/secure/episode-videos?titleId=%1&season=%2&episode=%3")
                                   .arg(titleId).arg(targetSeason).arg(targetEp);
         QNetworkRequest evReq((QUrl(epVideosUrl)));
@@ -1732,7 +1691,6 @@ void UrlAnalyzer::startAnimecixResolve(const QUrl &url) {
                                 }
                             }
 
-                            // Keep fetching next pages until a Tau Video embed is found or all pages are scanned
                             if (!foundTauOnPage && page < lastPage && page < 12) {
                                 (*fetchPage)(page + 1);
                                 return;
@@ -2191,7 +2149,6 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
             formattedTitle += " - " + cleanEpName;
         }
 
-        // 1. Prefer AniArsiv's direct 1080p CDN MP4 stream when valid and not a short placeholder
         QJsonObject cdnObj = rootObj.value("cdn_video").toObject();
         if (!cdnObj.isEmpty()) {
             QString cdnUrl = cdnObj.value("video_url").toString().trimmed();
@@ -2252,7 +2209,6 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
             if (embedUrl.isEmpty()) embedUrl = lObj.value("raw_deger").toString().trimmed();
             if (embedUrl.isEmpty()) continue;
 
-            // anizmplayer embeds enforce external domain locks per AniArsiv player logic
             if (embedUrl.contains("anizmplayer.com", Qt::CaseInsensitive) || embedUrl.contains("anizm.net", Qt::CaseInsensitive)) {
                 continue;
             }
@@ -2503,7 +2459,6 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
             return;
         }
 
-        // Resolve /details/<slug> -> first /watch/<epSlug> via hianimes.se/sitemap.xml (works even if animehot.cc DNS is blocked)
         QNetworkRequest smReq(QUrl("https://hianimes.se/sitemap.xml"));
         smReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
         smReq.setRawHeader("Referer", "https://hianimes.se/");
@@ -3018,7 +2973,6 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
             return;
         }
 
-        // 1. Tau Video direct API
         static const QRegularExpression tauRe(R"(tau-video\.xyz/embed/([a-f0-9]{24}))", QRegularExpression::CaseInsensitiveOption);
         auto mTau = tauRe.match(realUrl);
         if (mTau.hasMatch()) {
@@ -3026,7 +2980,6 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
             return;
         }
 
-        // 2. Sibnet direct MP4 extraction
         if (realUrl.contains("sibnet.ru/", Qt::CaseInsensitive)) {
             QNetworkRequest sibReq((QUrl(realUrl)));
             sibReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
@@ -3066,7 +3019,6 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
             return;
         }
 
-        // 3. YourUpload direct MP4 extraction
         if (realUrl.contains("yourupload.com/", Qt::CaseInsensitive)) {
             QNetworkRequest yuReq((QUrl(realUrl)));
             yuReq.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
@@ -3085,7 +3037,6 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
                 auto my = yuFileRe.match(yuHtml);
                 if (my.hasMatch()) {
                     QString mp4Url = decodeHtmlEntitiesBasic(my.captured(1));
-                    // Avoid non-standard blocked ports like :8161 when alternative standard-HTTPS mirrors exist
                     QUrl parsedMp4(mp4Url);
                     if (parsedMp4.port(443) == 443 || remaining.isEmpty()) {
                         m_isAnalyzing = false;
@@ -3161,7 +3112,6 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
             return;
         }
 
-        // 5. Doodstream / PlayMogo (with rollover to next button if it fails)
         if (realUrl.contains("dood", Qt::CaseInsensitive) || realUrl.contains("ds2play.", Qt::CaseInsensitive) ||
             realUrl.contains("playmogo.", Qt::CaseInsensitive)) {
             m_overrideTitle = formattedTitle;
@@ -3174,7 +3124,6 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
             return;
         }
 
-        // 5. Probe with yt-dlp (Mail.ru, OK.ru, Sendvid, Videa, Google Drive, VOE, etc.) with automatic rollover to next button
         m_overrideTitle = formattedTitle;
         m_overrideAuthor = "TürkAnime TV";
         m_overrideThumb = poster;
@@ -3238,7 +3187,6 @@ void UrlAnalyzer::onOembedFinished() {
         }
     }
 
-    // If oEmbed probe fails, do NOT loop back to yt-dlp (prevents infinite recursion)
     m_isAnalyzing = false;
     emit analyzingChanged();
     emit analysisError("YouTube video bilgisi alınamadı. (Okul/yurt ağı engeli varsa WARP açmayı deneyin.)");
@@ -3278,14 +3226,12 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
     QString unescapedHtml = html;
     unescapedHtml.replace(R"(\/)", "/");
 
-    // 1. Extract clean page title
     QString title;
     QRegularExpression titleRe(R"(<title[^>]*>(.*?)</title>)", QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
     auto titleMatch = titleRe.match(unescapedHtml);
     if (titleMatch.hasMatch()) {
         title = titleMatch.captured(1).trimmed();
         title.replace("&amp;", "&").replace("&#039;", "'").replace("&quot;", "\"");
-        // Remove site branding suffixes (e.g. " - Animecix", " | Animecix", "izle", etc.)
         title.remove(QRegularExpression(R"(\s*[-|]\s*Animecix.*$)", QRegularExpression::CaseInsensitiveOption));
         title.remove(QRegularExpression(R"(\s*[-|]\s*Dizipal.*$)", QRegularExpression::CaseInsensitiveOption));
         title.remove(QRegularExpression(R"(\s*[-|]\s*Doeda.*$)", QRegularExpression::CaseInsensitiveOption));
@@ -3303,7 +3249,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         title = "Web_Video_" + QString::number(QDateTime::currentSecsSinceEpoch());
     }
 
-    // 2. Extract thumbnail if available
     QString thumb;
     QRegularExpression thumbRe(R"(<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto thumbMatch = thumbRe.match(unescapedHtml);
@@ -3318,7 +3263,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 2.2. Check for FullHDFilmizle / videoPlayerData JSON
     if (unescapedHtml.contains("videoPlayerData")) {
         QRegularExpression vpdRe(R"(videoPlayerData\s*\(\s*JSON\.parse\(\s*['"](.*?)['"]\s*\))", QRegularExpression::CaseInsensitiveOption);
         auto vpdMatch = vpdRe.match(unescapedHtml);
@@ -3375,7 +3319,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 2.3. Check for embedded web stream player (play.php / ajax_sources.php)
     if (unescapedHtml.contains("ajax_sources.php") || baseUrl.path().contains("play.php") || baseUrl.host().contains("canlitv")) {
         QUrlQuery q(baseUrl);
         QString vid = q.queryItemValue("vid");
@@ -3390,7 +3333,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 2.5. Check for KVS (Kernel Video Sharing) sites
     QRegularExpression kvsUrlRe(R"(/(?:video|embed)/(\d+)(?:/([^/?#]+))?)", QRegularExpression::CaseInsensitiveOption);
     auto kvsMatch = kvsUrlRe.match(baseUrl.path());
     if (kvsMatch.hasMatch() && (unescapedHtml.contains("videofile.php") || unescapedHtml.contains("base164") ||
@@ -3413,7 +3355,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 3. Check for mediaDefinition or playerParams (custom web video players)
     QRegularExpression mediaDefRe(R"raw("videoUrl"\s*:\s*"([^"]+)")raw", QRegularExpression::CaseInsensitiveOption);
     auto mediaDefMatch = mediaDefRe.match(unescapedHtml);
     if (mediaDefMatch.hasMatch()) {
@@ -3437,7 +3378,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         unescapedHtml += "\n" + unpackedPageJs;
     }
 
-    // 4. Scan for direct HLS stream (.m3u8) in HTML / script tags
     QRegularExpression m3u8Re(R"((https?://[^"'\s<>]+\.m3u8[^"'\s<>]*))", QRegularExpression::CaseInsensitiveOption);
     auto m3u8Match = m3u8Re.match(unescapedHtml);
     if (m3u8Match.hasMatch()) {
@@ -3446,7 +3386,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         return;
     }
 
-    // 5. Scan for direct MP4 / WebM stream in HTML / script tags
     QRegularExpression mp4Re(R"((https?://[^"'\s<>]+\.(?:mp4|webm|mkv)[^"'\s<>]*))", QRegularExpression::CaseInsensitiveOption);
     auto mp4Match = mp4Re.match(unescapedHtml);
     if (mp4Match.hasMatch()) {
@@ -3455,7 +3394,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         return;
     }
 
-    // 6. Scan for HTML5 <video> and <source> tags
     QRegularExpression html5Re(R"(<(?:video|source)[^>]+src=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto html5Match = html5Re.match(unescapedHtml);
     if (html5Match.hasMatch()) {
@@ -3468,7 +3406,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 7. Scan for player JS configs (file: "...", player.src("..."), video_url: "...")
     QRegularExpression jsPlayerRe(R"((?:file|video_url|videoUrl|player\.src)\s*[:(]\s*["'](https?://[^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto jsMatch = jsPlayerRe.match(unescapedHtml);
     if (jsMatch.hasMatch()) {
@@ -3484,7 +3421,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 8. Scan for meta video tags
     QRegularExpression metaVidRe(R"(<meta[^>]+(?:property|name)=["'](?:og:video|og:video:url|og:video:secure_url|twitter:player:stream)["'][^>]+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto metaVidMatch = metaVidRe.match(unescapedHtml);
     if (metaVidMatch.hasMatch()) {
@@ -3497,7 +3433,6 @@ void UrlAnalyzer::parseHtmlForMedia(const QString &html, const QUrl &baseUrl) {
         }
     }
 
-    // 9. Scan for embedded iframe players (Vidmoly, Sibnet, Streamtape, Doodstream, Filemoon, Voe, Dailymotion, generic iframes)
     QRegularExpression iframeRe(R"(<iframe[^>]+(?:src|data-src)=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto it = iframeRe.globalMatch(unescapedHtml);
     QString foundIframe;
@@ -3578,7 +3513,6 @@ void UrlAnalyzer::onIframeFetchFinished() {
         }
         unescaped.replace(R"(\/)", "/");
 
-        // 0. Check for embedded player ajax_sources
         if (unescaped.contains("ajax_sources.php") || finalUrl.path().contains("play.php")) {
             QUrlQuery q(finalUrl);
             QString vid = q.queryItemValue("vid");
@@ -3613,7 +3547,6 @@ void UrlAnalyzer::onIframeFetchFinished() {
             }
         }
 
-        // 1. Check for mediaDefinition in iframe
         QRegularExpression mediaDefRe(R"raw("videoUrl"\s*:\s*"([^"]+)")raw", QRegularExpression::CaseInsensitiveOption);
         auto mediaDefMatch = mediaDefRe.match(unescaped);
         if (mediaDefMatch.hasMatch()) {
@@ -3630,7 +3563,6 @@ void UrlAnalyzer::onIframeFetchFinished() {
             return;
         }
 
-        // 2. Check for .m3u8 stream in iframe HTML
         QRegularExpression m3u8Re(R"((https?://[^"'\s<>]+\.m3u8[^"'\s<>]*))", QRegularExpression::CaseInsensitiveOption);
         auto m3u8Match = m3u8Re.match(unescaped);
         if (m3u8Match.hasMatch()) {
@@ -3638,7 +3570,6 @@ void UrlAnalyzer::onIframeFetchFinished() {
             return;
         }
 
-        // 3. Check for .mp4 stream in iframe HTML
         QRegularExpression mp4Re(R"((https?://[^"'\s<>]+\.(?:mp4|webm|mkv)[^"'\s<>]*))", QRegularExpression::CaseInsensitiveOption);
         auto mp4Match = mp4Re.match(unescaped);
         if (mp4Match.hasMatch()) {
@@ -3646,7 +3577,6 @@ void UrlAnalyzer::onIframeFetchFinished() {
             return;
         }
 
-        // 4. Check for sources: [{file: "..."}] or player.src(...)
         QRegularExpression sourcesRe(R"((?:file|src)\s*:\s*["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
         auto sourcesMatch = sourcesRe.match(unescaped);
         if (sourcesMatch.hasMatch()) {
@@ -4025,14 +3955,12 @@ void UrlAnalyzer::startYtDlpProbe(const QString &rawUrl) {
 static QString normalizeThumbnailForQt(QString thumb, const QString &sourceUrl = QString()) {
     thumb = thumb.trimmed();
 
-    // Helper: extract 11-char YouTube video ID from any YouTube page or ytimg URL
     auto extractYouTubeId = [](const QString &u) -> QString {
         static const QRegularExpression reYt(R"((?:youtu\.be/|youtube\.com/(?:watch\?.*v=|embed/|shorts/|live/)|ytimg\.com/vi(?:_webp)?/)([A-Za-z0-9_-]{11}))");
         auto m = reYt.match(u);
         return m.hasMatch() ? m.captured(1) : QString();
     };
 
-    // Convert YouTube WebP thumbnails (vi_webp/*.webp) to JPG (vi/*.jpg) because Qt doesn't bundle qwebp.dll
     if (thumb.contains("ytimg.com/vi_webp/") || (thumb.contains("ytimg.com") && thumb.contains(".webp"))) {
         QString ytId = extractYouTubeId(thumb);
         if (ytId.isEmpty()) ytId = extractYouTubeId(sourceUrl);
@@ -4046,7 +3974,6 @@ static QString normalizeThumbnailForQt(QString thumb, const QString &sourceUrl =
         return thumb;
     }
 
-    // If thumbnail is empty or a generic .webp on a YouTube URL, fall back to standard YouTube JPG thumbnail
     QString ytId = extractYouTubeId(sourceUrl);
     if (!ytId.isEmpty() && (thumb.isEmpty() || thumb == "NA" || thumb.contains(".webp"))) {
         return QString("https://i.ytimg.com/vi/%1/hqdefault.jpg").arg(ytId);
@@ -4131,7 +4058,6 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
         return;
     }
 
-    // Automatic rollover to next TurkAnime embed button if current third-party host failed
     if (!m_turkanimeFallbackEmbeds.isEmpty()) {
         QStringList nextList = m_turkanimeFallbackEmbeds;
         m_turkanimeFallbackEmbeds.clear();
@@ -4150,7 +4076,6 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
         return;
     }
 
-    // Informative guidance error if extraction failed
     QString cleanErr = "Could not detect media stream from this page.";
     if (!errOutput.isEmpty()) {
         QRegularExpression errRe(R"(ERROR:\s*(?:\[[^\]]+\]\s*)?([^\r\n]+))");
@@ -4223,7 +4148,6 @@ void UrlAnalyzer::onHeadFinished() {
             return;
         }
 
-        // If direct media file format, allow setting up stream rather than failing
         QString pathLower = m_analyzingUrl.toLower();
         if (pathLower.contains(".mp4") || pathLower.contains(".m3u8") || pathLower.contains(".mp3") || pathLower.contains(".webm")) {
             QString detectedName = extractFileName(QUrl(m_analyzingUrl), "");
@@ -4356,7 +4280,6 @@ void UrlAnalyzer::populateWebStreamOptions(MediaInfo *info) {
             }
         }
 
-        // 1. Highest available (Best Quality)
         MediaStreamOption bestVideo;
         bestVideo.id = "best_video";
         int topH = uniqueHeights.first();
@@ -4372,7 +4295,6 @@ void UrlAnalyzer::populateWebStreamOptions(MediaInfo *info) {
         bestVideo.isAudioOnly = false;
         options.append(bestVideo);
 
-        // 2. Specific resolutions if more than 1 available
         if (uniqueHeights.size() > 1) {
             for (int h : uniqueHeights) {
                 MediaStreamOption opt;
@@ -4405,7 +4327,6 @@ void UrlAnalyzer::populateWebStreamOptions(MediaInfo *info) {
         options.append(bestVideo);
     }
 
-    // Audio options
     MediaStreamOption audioMp3;
     audioMp3.id = "audio_mp3";
     audioMp3.resolution = "Audio Only (320 kbps MP3)";
@@ -4471,21 +4392,18 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
 
     QString artist;
 
-    // 1. Try Spotify embed JSON format: "artists":[{"name":"yayaheart"
     QRegularExpression embedArtistRe(R"raw("artists"\s*:\s*\[\s*\{\s*"name"\s*:\s*"([^"]+)")raw", QRegularExpression::CaseInsensitiveOption);
     auto mEmbedArtist = embedArtistRe.match(html);
     if (mEmbedArtist.hasMatch()) {
         artist = mEmbedArtist.captured(1).trimmed();
     }
 
-    // Embed name/title
     QRegularExpression embedNameRe(R"raw("name"\s*:\s*"([^"]+)")raw", QRegularExpression::CaseInsensitiveOption);
     auto mEmbedName = embedNameRe.match(html);
     if (mEmbedName.hasMatch() && m_spotifyTitle.isEmpty()) {
         m_spotifyTitle = mEmbedName.captured(1).trimmed();
     }
 
-    // Embed cover image
     QRegularExpression embedImgRe(R"raw("coverArt"\s*:\s*\{[^\}]*"url"\s*:\s*"([^"]+)")raw", QRegularExpression::CaseInsensitiveOption);
     auto mEmbedImg = embedImgRe.match(html);
     if (mEmbedImg.hasMatch() && m_spotifyThumb.isEmpty()) {
@@ -4650,21 +4568,18 @@ void UrlAnalyzer::onSoundCloudDrmFinished() {
     QString html = QString::fromUtf8(reply->readAll());
     QString title, artist, thumb;
 
-    // 1. og:title
     QRegularExpression titleRe(R"(property=["']og:title["']\s+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto mTitle = titleRe.match(html);
     if (mTitle.hasMatch()) {
         title = mTitle.captured(1).trimmed();
     }
 
-    // 2. og:image
     QRegularExpression imgRe(R"(property=["']og:image["']\s+content=["']([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto mImg = imgRe.match(html);
     if (mImg.hasMatch()) {
         thumb = mImg.captured(1).trimmed();
     }
 
-    // 3. Artist from soundcloud:user, og:description, or URL path
     QRegularExpression userRe(R"(property=["']soundcloud:user["']\s+content=["']https?://[^"']*/([^"']+)["'])", QRegularExpression::CaseInsensitiveOption);
     auto mUser = userRe.match(html);
     if (mUser.hasMatch()) {

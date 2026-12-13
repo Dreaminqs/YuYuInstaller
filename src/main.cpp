@@ -146,7 +146,6 @@ public:
 int main(int argc, char *argv[]) {
     qInstallMessageHandler(consoleHandler);
 
-    // Enable High DPI scaling
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough
     );
@@ -178,10 +177,8 @@ int main(int argc, char *argv[]) {
         app.setWindowIcon(appIcon);
     }
 
-    // Modern dark controls style
     QQuickStyle::setStyle("Basic");
 
-    // Register custom types for QML
     qmlRegisterUncreatableType<MediaInfo>("YuYuInstaller", 1, 0, "MediaInfo", "MediaInfo is created by UrlAnalyzer");
     qmlRegisterType<VideoBackgroundItem>("YuYuInstaller", 1, 0, "VideoBackground");
     qRegisterMetaType<MediaStreamOption>("MediaStreamOption");
@@ -191,7 +188,6 @@ int main(int argc, char *argv[]) {
 
     QQmlApplicationEngine engine;
 
-    // Connect to warnings to log all QML runtime messages
     QObject::connect(&engine, &QQmlApplicationEngine::warnings, [](const QList<QQmlError> &warnings) {
         for (const auto &w : warnings) {
             std::cout << "[QML WARNING] " << w.toString().toStdString() << std::endl;
@@ -199,7 +195,6 @@ int main(int argc, char *argv[]) {
         }
     });
 
-    // Inject core singletons into QML context
     QQmlContext *rootCtx = engine.rootContext();
     rootCtx->setContextProperty("downloadManager", &downloadManager);
     rootCtx->setContextProperty("queueModel", downloadManager.queueModel());
@@ -224,12 +219,10 @@ int main(int argc, char *argv[]) {
     QObject::connect(&trayManager, &TrayManager::requestQuit, &downloadManager, &DownloadManager::pauseAllAndQuit);
     updateTrayTip();
 
-    // Silent update check 3 seconds after application launch
     QTimer::singleShot(3000, &updateManager, [&updateManager]() {
         updateManager.checkForUpdates(true);
     });
 
-    // Load Main QML resource path
     const QUrl url(u"qrc:/qt/qml/YuYuInstaller/qml/Main.qml"_qs);
 
 #ifdef _WIN32
@@ -276,7 +269,6 @@ int main(int argc, char *argv[]) {
 #endif
             trayManager.setTargetWindow(win);
 
-            // Release unused GPU textures & QML component cache when minimized or hidden to tray
             QObject::connect(win, &QWindow::visibilityChanged, &engine, [win, &engine](QWindow::Visibility v) {
                 if (v == QWindow::Minimized || v == QWindow::Hidden) {
                     win->releaseResources();

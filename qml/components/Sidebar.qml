@@ -7,13 +7,11 @@ Rectangle {
     color: Theme.bgSidebar
     border.width: 0
 
-    // Extra dark overlay for stronger separation from the video background
     Rectangle {
         anchors.fill: parent
         color: "#59060912"
     }
 
-    // Subtle right edge divider
     Rectangle {
         anchors.right: parent.right
         width: 1
@@ -28,7 +26,6 @@ Rectangle {
         anchors.margins: 16
         spacing: 20
 
-        // Logo & Branding
         Row {
             spacing: 12
             Item {
@@ -69,14 +66,10 @@ Rectangle {
             height: 1
         }
 
-        // Navigation Menu — Concept F: Morph & Tilt
         Column {
             width: parent.width
             spacing: 6
 
-            // ═══════════════════════════════════════════════════════
-            // Tab 0: Dashboard (Downloader)
-            // ═══════════════════════════════════════════════════════
             Rectangle {
                 width: parent.width
                 height: 42
@@ -164,9 +157,6 @@ Rectangle {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════
-            // Tab 1: Queue
-            // ═══════════════════════════════════════════════════════
             Rectangle {
                 width: parent.width
                 height: 42
@@ -261,7 +251,6 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 180 } }
                 }
 
-                // Badge for active downloads count (cleanly anchored inside the right edge)
                 Rectangle {
                     visible: queueModel.activeDownloadCount > 0
                     height: 18
@@ -286,9 +275,6 @@ Rectangle {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════
-            // Tab 2: Updates
-            // ═══════════════════════════════════════════════════════
             Rectangle {
                 width: parent.width
                 height: 42
@@ -336,7 +322,6 @@ Rectangle {
                             ctx.lineCap = "round";
                             ctx.lineJoin = "round";
 
-                            // Top sync arc (clear gap on both ends)
                             var r = 6.0;
                             var aTopStart = -135 * Math.PI / 180;
                             var aTopEnd   =  -15 * Math.PI / 180;
@@ -344,7 +329,6 @@ Rectangle {
                             ctx.arc(9, 9, r, aTopStart, aTopEnd);
                             ctx.stroke();
 
-                            // Top-right arrowhead at aTopEnd
                             var tx = 9 + r * Math.cos(aTopEnd);
                             var ty = 9 + r * Math.sin(aTopEnd);
                             ctx.beginPath();
@@ -353,14 +337,12 @@ Rectangle {
                             ctx.lineTo(tx + 1.0, ty - 3.3);
                             ctx.stroke();
 
-                            // Bottom sync arc (clear gap on both ends)
                             var aBotStart =  45 * Math.PI / 180;
                             var aBotEnd   = 165 * Math.PI / 180;
                             ctx.beginPath();
                             ctx.arc(9, 9, r, aBotStart, aBotEnd);
                             ctx.stroke();
 
-                            // Bottom-left arrowhead at aBotEnd
                             var bx = 9 + r * Math.cos(aBotEnd);
                             var by = 9 + r * Math.sin(aBotEnd);
                             ctx.beginPath();
@@ -393,7 +375,6 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 180 } }
                 }
 
-                // Neon update notification badge with gentle breathing pulse
                 Item {
                     width: 14; height: 14
                     anchors.right: parent.right
@@ -423,9 +404,6 @@ Rectangle {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════
-            // Tab 3: Proxy & Privacy
-            // ═══════════════════════════════════════════════════════
             Rectangle {
                 width: parent.width
                 height: 42
@@ -473,7 +451,6 @@ Rectangle {
                             ctx.lineCap = "round";
                             ctx.lineJoin = "round";
 
-                            // Symmetrical cyber shield outline
                             ctx.beginPath();
                             ctx.moveTo(9, 2.5);
                             ctx.lineTo(15, 4.8);
@@ -484,7 +461,6 @@ Rectangle {
                             ctx.closePath();
                             ctx.stroke();
 
-                            // Crisp security checkmark
                             ctx.beginPath();
                             ctx.moveTo(6.5, 9.5);
                             ctx.lineTo(8.2, 11.3);
@@ -515,7 +491,6 @@ Rectangle {
                     Behavior on color { ColorAnimation { duration: 180 } }
                 }
 
-                // Glowing indicator when proxy is actively enabled
                 Rectangle {
                     visible: (typeof proxyManager !== "undefined" && (proxyManager.warpRunning || proxyManager.enabled))
                     width: 7; height: 7; radius: 3.5
@@ -533,9 +508,6 @@ Rectangle {
                 }
             }
 
-            // ═══════════════════════════════════════════════════════
-            // Tab 4: Settings
-            // ═══════════════════════════════════════════════════════
             Rectangle {
                 width: parent.width
                 height: 42
@@ -589,7 +561,6 @@ Rectangle {
                             var rHole = 2.3;
                             var degToRad = Math.PI / 180;
 
-                            // Modern continuous 6-tooth gear contour
                             ctx.beginPath();
                             for (var i = 0; i < 6; i++) {
                                 var mid = -90 + i * 60;
@@ -619,7 +590,6 @@ Rectangle {
                             ctx.closePath();
                             ctx.stroke();
 
-                            // Center axle hole
                             ctx.beginPath();
                             ctx.arc(cx, cy, rHole, 0, Math.PI * 2);
                             ctx.stroke();

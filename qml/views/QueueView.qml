@@ -10,7 +10,6 @@ Item {
         anchors.margins: 28
         spacing: 20
 
-        // Header Line
         Item {
             width: parent.width
             height: 44
@@ -34,13 +33,11 @@ Item {
                 }
             }
 
-            // Header Controls: Mode Selector & Clear Completed
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
 
-                // 1. Download Mode Segmented Pill (All at Once | Sequential)
                 Rectangle {
                     height: 38
                     width: modeRow.width + 10
@@ -54,7 +51,6 @@ Item {
                         anchors.centerIn: parent
                         spacing: 4
 
-                        // Option 1: All at Once
                         Rectangle {
                             height: 30
                             width: concurrentContent.width + 22
@@ -91,7 +87,6 @@ Item {
                             }
                         }
 
-                        // Option 2: Sequential
                         Rectangle {
                             height: 30
                             width: seqContent.width + 22
@@ -130,7 +125,6 @@ Item {
                     }
                 }
 
-                // 2. Dedicated Speed Limit Controller (HUD Glow Card with Toggle & Stepper)
                 Rectangle {
                     id: limitCard
                     property bool isActive: downloadManager.speedLimitEnabled
@@ -151,7 +145,6 @@ Item {
                         anchors.centerIn: parent
                         spacing: 8
 
-                        // Clickable Toggle Section: [Pulse Dot] Speed Limit [ON/OFF]
                         Item {
                             id: toggleAreaItem
                             width: toggleContentRow.width
@@ -171,7 +164,6 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 7
 
-                                // Pulsing / Status LED Dot
                                 Item {
                                     width: 10
                                     height: 10
@@ -207,7 +199,6 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
 
-                                // Mini Status Badge (ON / OFF)
                                 Rectangle {
                                     width: 26
                                     height: 18
@@ -229,7 +220,6 @@ Item {
                             }
                         }
 
-                        // Divider
                         Rectangle {
                             width: 1
                             height: 18
@@ -237,7 +227,6 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                         }
 
-                        // Stepper Controls [-] [ N MB/s ] [+]
                         Row {
                             id: speedStepperRow
                             anchors.verticalCenter: parent.verticalCenter
@@ -259,7 +248,6 @@ Item {
                                 return 1;
                             }
 
-                            // Decrement Button [-]
                             Rectangle {
                                 width: 24
                                 height: 24
@@ -294,7 +282,6 @@ Item {
                                 }
                             }
 
-                            // Stepper Value Display Pill: e.g. "2 MB/s"
                             Rectangle {
                                 width: speedValText.implicitWidth + 14
                                 height: 24
@@ -315,7 +302,6 @@ Item {
                                 }
                             }
 
-                            // Increment Button [+]
                             Rectangle {
                                 width: 24
                                 height: 24
@@ -353,7 +339,6 @@ Item {
                     }
                 }
 
-                // Clear Completed Button (Tatlı Pill)
                 Rectangle {
                     visible: queueModel.totalDownloadCount > 0
                     width: 136
@@ -411,7 +396,6 @@ Item {
                     }
                 }
 
-                // Error Diagnostics Log Button (Tatlı Pill)
                 Rectangle {
                     width: 110
                     height: 38
@@ -475,7 +459,6 @@ Item {
             }
         }
 
-        // Empty state
         Rectangle {
             visible: queueModel.totalDownloadCount === 0
             width: parent.width
@@ -541,7 +524,6 @@ Item {
             }
         }
 
-        // Download List
         ListView {
             visible: queueModel.totalDownloadCount > 0
             width: parent.width

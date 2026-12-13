@@ -35,13 +35,11 @@ QString FFmpegProcessor::findFFmpegExecutable() {
         return path;
     };
 
-    // 1. Check in application directory
     QString localApp = QCoreApplication::applicationDirPath() + "/ffmpeg.exe";
     if (QFileInfo::exists(localApp)) {
         return cacheAndReturn(QDir::toNativeSeparators(localApp));
     }
 
-    // 2. Check in current directory or build subdirectory
     QString currentApp = QDir::currentPath() + "/ffmpeg.exe";
     if (QFileInfo::exists(currentApp)) {
         return cacheAndReturn(QDir::toNativeSeparators(currentApp));
@@ -51,19 +49,16 @@ QString FFmpegProcessor::findFFmpegExecutable() {
         return cacheAndReturn(QDir::toNativeSeparators(currentBuild));
     }
 
-    // 3. Check in parent build directory
     QString parentBuild = QCoreApplication::applicationDirPath() + "/../build/ffmpeg.exe";
     if (QFileInfo::exists(parentBuild)) {
         return cacheAndReturn(QDir::cleanPath(parentBuild));
     }
 
-    // 4. Check in PATH
     QString pathExe = QStandardPaths::findExecutable("ffmpeg");
     if (!pathExe.isEmpty()) {
         return cacheAndReturn(pathExe);
     }
 
-    // 5. Check WinGet Links and common install locations
     QStringList potentialPaths = {
         QDir::homePath() + "/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe",
         "C:/ffmpeg/bin/ffmpeg.exe",
@@ -77,7 +72,6 @@ QString FFmpegProcessor::findFFmpegExecutable() {
         }
     }
 
-    // 6. Search WinGet Packages directory
     QDir wingetDir(QDir::homePath() + "/AppData/Local/Microsoft/WinGet/Packages");
     if (wingetDir.exists()) {
         QDirIterator it(wingetDir.absolutePath(), QStringList() << "ffmpeg.exe", QDir::Files, QDirIterator::Subdirectories);
@@ -103,13 +97,11 @@ QString FFmpegProcessor::findYtDlpExecutable() {
         return path;
     };
 
-    // 1. Check in application directory
     QString localApp = QCoreApplication::applicationDirPath() + "/yt-dlp.exe";
     if (QFileInfo::exists(localApp)) {
         return cacheAndReturn(QDir::toNativeSeparators(localApp));
     }
 
-    // 2. Check in current directory or build subdirectory
     QString currentApp = QDir::currentPath() + "/yt-dlp.exe";
     if (QFileInfo::exists(currentApp)) {
         return cacheAndReturn(QDir::toNativeSeparators(currentApp));
@@ -119,25 +111,21 @@ QString FFmpegProcessor::findYtDlpExecutable() {
         return cacheAndReturn(QDir::toNativeSeparators(currentBuild));
     }
 
-    // 3. Check in parent build directory
     QString parentBuild = QCoreApplication::applicationDirPath() + "/../build/yt-dlp.exe";
     if (QFileInfo::exists(parentBuild)) {
         return cacheAndReturn(QDir::cleanPath(parentBuild));
     }
 
-    // 4. Check in PATH
     QString pathExe = QStandardPaths::findExecutable("yt-dlp");
     if (!pathExe.isEmpty()) {
         return cacheAndReturn(pathExe);
     }
 
-    // 5. Check WinGet Links
     QString wingetLink = QDir::homePath() + "/AppData/Local/Microsoft/WinGet/Links/yt-dlp.exe";
     if (QFileInfo::exists(wingetLink)) {
         return cacheAndReturn(QDir::toNativeSeparators(wingetLink));
     }
 
-    // 6. Search WinGet Packages directory
     QDir wingetDir(QDir::homePath() + "/AppData/Local/Microsoft/WinGet/Packages");
     if (wingetDir.exists()) {
         QDirIterator it(wingetDir.absolutePath(), QStringList() << "yt-dlp.exe", QDir::Files, QDirIterator::Subdirectories);
@@ -230,7 +218,6 @@ void FFmpegProcessor::onProcessReadyRead() {
 }
 
 void FFmpegProcessor::parseDurationFromOutput(const QString &text) {
-    // Look for "Duration: 00:03:45.12"
     QRegularExpression re(R"(Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?))");
     auto match = re.match(text);
     if (match.hasMatch()) {
@@ -242,7 +229,6 @@ void FFmpegProcessor::parseDurationFromOutput(const QString &text) {
 }
 
 void FFmpegProcessor::parseTimeFromOutput(const QString &text) {
-    // Look for "time=00:01:23.45"
     QRegularExpression re(R"(time=\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?))");
     auto match = re.match(text);
     if (match.hasMatch() && m_totalDurationSec > 0.0) {
