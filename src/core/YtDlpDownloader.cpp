@@ -331,6 +331,8 @@ void YtDlpDownloader::parseOutputLine(const QString &line) {
 
     // Check for post-processing conversions: [ExtractAudio] or [Merger]
     if (line.contains("[ExtractAudio]") || line.contains("[Merger]") || line.contains("[Fixup")) {
+        // Network download is finished; local FFmpeg merge/encode can take >35s with no stdout
+        if (m_stallTimer) m_stallTimer->stop();
         m_progress = 99.0;
         m_speedString = (m_formatId == "audio_mp3") ? "Encoding 320k MP3..." : "Merging Audio & Video...";
         m_etaString = "Finishing";
