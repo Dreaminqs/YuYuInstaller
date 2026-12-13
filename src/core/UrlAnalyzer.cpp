@@ -3141,7 +3141,7 @@ void UrlAnalyzer::startYouTubeOembedProbe(const QUrl &url) {
 
     QUrl oembedUrl(oembedUrlStr);
     QNetworkRequest request(oembedUrl);
-    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) YuYuInstaller/1.3.0");
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) YuYuInstaller/1.3.1");
 
     m_currentReply = m_netManager.get(request);
     connect(m_currentReply, &QNetworkReply::finished, this, &UrlAnalyzer::onOembedFinished);
@@ -4353,13 +4353,20 @@ void UrlAnalyzer::startSpotifyResolve(const QUrl &url) {
     m_spotifyThumb.clear();
 
     QString urlStr = url.toString();
+    QRegularExpression playlistIdRe(R"(playlist/([a-zA-Z0-9]+))");
+    QRegularExpression albumIdRe(R"(album/([a-zA-Z0-9]+))");
     QRegularExpression trackIdRe(R"(track/([a-zA-Z0-9]+))");
-    auto match = trackIdRe.match(urlStr);
-    QString trackId = match.hasMatch() ? match.captured(1) : "";
 
     QUrl targetUrl;
-    if (!trackId.isEmpty()) {
-        targetUrl = QUrl(QString("https://open.spotify.com/embed/track/%1").arg(trackId));
+    auto plMatch = playlistIdRe.match(urlStr);
+    auto albMatch = albumIdRe.match(urlStr);
+    auto trkMatch = trackIdRe.match(urlStr);
+    if (plMatch.hasMatch()) {
+        targetUrl = QUrl(QString("https://open.spotify.com/embed/playlist/%1").arg(plMatch.captured(1)));
+    } else if (albMatch.hasMatch()) {
+        targetUrl = QUrl(QString("https://open.spotify.com/embed/album/%1").arg(albMatch.captured(1)));
+    } else if (trkMatch.hasMatch()) {
+        targetUrl = QUrl(QString("https://open.spotify.com/embed/track/%1").arg(trkMatch.captured(1)));
     } else {
         targetUrl = url;
     }
@@ -4381,7 +4388,7 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
     reply->deleteLater();
 
     if (reply->error() != QNetworkReply::NoError) {
-        emit analysisError("Spotify track could not be resolved or is DRM-protected. Please enter a direct media link.");
+        emit analysisError("Spotify link could not be resolved or is private. Please check the URL.");
         m_isAnalyzing = false;
         emit analyzingChanged();
         return;
@@ -4389,6 +4396,89 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
 
     QByteArray data = reply->readAll();
     QString html = QString::fromUtf8(data);
+
+    // Check for Spotify Playlist / Album __NEXT_DATA__ trackList
+    QRegularExpression nextDataRe(R"(<script\s+id=["']__NEXT_DATA__["'][^>]*>(.*?)</script>)", QRegularExpression::DotMatchesEverythingOption);
+    auto nextMatch = nextDataRe.match(html);
+    if (nextMatch.hasMatch()) {
+        QJsonDocument doc = QJsonDocument::fromJson(nextMatch.captured(1).toUtf8());
+        if (doc.isObject()) {
+            QJsonObject entity = doc.object()
+                .value("props").toObject()
+                .value("pageProps").toObject()
+                .value("state").toObject()
+                .value("data").toObject()
+                .value("entity").toObject();
+            QJsonArray trackList = entity.value("trackList").toArray();
+            if (!trackList.isEmpty()) {
+                QString entityType = entity.value("type").toString().toLower();
+                QString listName = entity.value("name").toString().trimmed();
+                if (listName.isEmpty()) listName = "Spotify Playlist";
+                QString creator = entity.value("subtitle").toString().replace(QChar(0x00A0), ' ').trimmed();
+
+                QString coverUrl;
+                QJsonArray coverSources = entity.value("coverArt").toObject().value("sources").toArray();
+                if (!coverSources.isEmpty()) {
+                    coverUrl = coverSources.first().toObject().value("url").toString();
+                }
+                if (coverUrl.isEmpty()) {
+                    QJsonArray visImages = entity.value("visualIdentity").toObject().value("image").toArray();
+                    if (!visImages.isEmpty()) {
+                        coverUrl = visImages.first().toObject().value("url").toString();
+                    }
+                }
+
+                QVariantList tracks;
+                for (int i = 0; i < trackList.size(); ++i) {
+                    QJsonObject trk = trackList.at(i).toObject();
+                    QString trkTitle = trk.value("title").toString().replace(QChar(0x00A0), ' ').trimmed();
+                    QString trkArtist = trk.value("subtitle").toString().replace(QChar(0x00A0), ' ').trimmed();
+                    if (trkTitle.isEmpty()) continue;
+
+                    QString displayTitle = trkArtist.isEmpty() ? trkTitle : QString("%1 - %2").arg(trkArtist, trkTitle);
+                    QString searchUrl = QString("ytsearch1:%1 audio").arg(displayTitle);
+
+                    QVariantMap ep;
+                    ep["season"] = 1;
+                    ep["episode"] = tracks.size() + 1;
+                    ep["label"] = QString("%1. %2").arg(tracks.size() + 1).arg(displayTitle);
+                    ep["title"] = displayTitle;
+                    ep["url"] = searchUrl;
+                    ep["isDirect"] = false;
+                    tracks.append(ep);
+                }
+
+                if (!tracks.isEmpty()) {
+                    MediaInfo *info = new MediaInfo(this);
+                    info->setTitle(listName);
+                    info->setAuthor(creator.isEmpty() ? (entityType == "album" ? "Spotify Album" : "Spotify Playlist") : (creator + " • Spotify"));
+                    info->setThumbnailUrl(coverUrl);
+                    QString firstUrl = tracks.first().toMap().value("url").toString();
+                    info->setUrl(firstUrl);
+                    info->setIsDirectFile(false);
+                    info->setIsAudioOnly(true);
+                    info->setDuration(QString("%1 tracks").arg(tracks.size()));
+
+                    QList<MediaStreamOption> opts;
+                    opts.append({ "audio_mp3",     "320 kbps", "mp3", "MP3", 0, "Best Audio", true });
+                    opts.append({ "audio_mp3_256", "256 kbps", "mp3", "MP3", 0, "High Audio", true });
+                    opts.append({ "audio_mp3_192", "192 kbps", "mp3", "MP3", 0, "Standard",   true });
+                    opts.append({ "audio_mp3_128", "128 kbps", "mp3", "MP3", 0, "Compact",    true });
+                    opts.append({ "audio_m4a",     "AAC",      "m4a", "M4A", 0, "Native AAC", true });
+                    info->setStreamOptions(opts);
+                    info->setAvailableEpisodes(tracks);
+
+                    if (m_currentInfo) m_currentInfo->deleteLater();
+                    m_currentInfo = info;
+                    m_isAnalyzing = false;
+                    emit analyzingChanged();
+                    emit mediaInfoChanged();
+                    emit analysisSuccess(info);
+                    return;
+                }
+            }
+        }
+    }
 
     QString artist;
 

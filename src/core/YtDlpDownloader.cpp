@@ -87,11 +87,14 @@ void YtDlpDownloader::start() {
     m_etaString.clear();
     emit runningChanged();
 
-    QString encodedUrl = QString::fromUtf8(QUrl::fromUserInput(m_url.trimmed()).toEncoded(QUrl::FullyEncoded));
+    bool isYtSearch = m_url.trimmed().startsWith("ytsearch", Qt::CaseInsensitive);
+    QString encodedUrl = isYtSearch
+        ? m_url.trimmed()
+        : QString::fromUtf8(QUrl::fromUserInput(m_url.trimmed()).toEncoded(QUrl::FullyEncoded));
     if (encodedUrl.isEmpty()) encodedUrl = m_url.trimmed();
 
     QString lowerUrl = encodedUrl.toLower();
-    bool isYouTube = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
+    bool isYouTube = isYtSearch || lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
     bool isHlsStream = lowerUrl.contains(".m3u8") || lowerUrl.contains("/nm.php") || lowerUrl.contains("pichive.online");
     bool isSeparateAudioHls = lowerUrl.contains("dramahot.") || lowerUrl.contains("drama1.");
     bool isSocial = lowerUrl.contains("instagram.com") || lowerUrl.contains("tiktok.com") ||

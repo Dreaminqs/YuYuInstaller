@@ -351,6 +351,64 @@ Item {
 
                         Rectangle {
                             width: parent.width
+                            implicitHeight: log131Col.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.bgInput
+                            border.color: Theme.borderDim
+                            border.width: 1
+
+                            Column {
+                                id: log131Col
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+
+                                Row {
+                                    spacing: 8
+                                    Rectangle {
+                                        width: 58; height: 20; radius: 4
+                                        color: Theme.accent
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "v1.3.1"
+                                            color: "#07090e"
+                                            font.pixelSize: 11
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                    Rectangle {
+                                        width: 54; height: 18; radius: 9
+                                        color: "#162338"
+                                        border.color: Theme.accent
+                                        border.width: 1
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "CURRENT"
+                                            color: Theme.accent
+                                            font.pixelSize: 9
+                                            font.weight: Font.Bold
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: I18n.language === "tr"
+                                          ? "• Spotify Çalma Listesi & Albüm İndirme: Spotify playlist ve albüm linkleri yapıştırıldığında tüm şarkılar seçim listesiyle açılır, tek tek veya toplu halde MP3 (320k) / M4A olarak indirilebilir\n• Desteklenen Platformlar Paneli: Ayarlar → Tanılama & Hakkında kartına 27 platformun canlı durum göstergesi (yeşil/kırmızı nokta), tek tıkla siteye gitme ve canlı erişim testi eklendi"
+                                          : (I18n.language === "uk"
+                                             ? "• Плейлисти та альбоми Spotify: Вставляйте посилання на плейлисти або альбоми Spotify, вибирайте окремі треки або всі одразу для завантаження у MP3 (320k) / M4A\n• Панель підтримуваних платформ: Додано 27 платформ з живим індикатором доступності (зелений/червоний) та переходом по кліку"
+                                             : "• Spotify Playlist & Album Batch Download: Paste any Spotify playlist or album URL to pick individual tracks or download the entire list in MP3 (320k) / M4A\n• Supported Platforms Status Grid: Added 27 supported platforms directly inside Diagnostics & About with live green/red status dots, one-click site links, and live connectivity test")
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    font.family: Theme.fontFamily
+                                    lineHeight: 1.45
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
                             implicitHeight: log130Col.implicitHeight + 20
                             radius: Theme.radiusMd
                             color: Theme.bgInput
@@ -367,25 +425,12 @@ Item {
                                     spacing: 8
                                     Rectangle {
                                         width: 58; height: 20; radius: 4
-                                        color: Theme.accent
+                                        color: Theme.borderBright
                                         Text {
                                             anchors.centerIn: parent
                                             text: "v1.3.0"
-                                            color: "#07090e"
+                                            color: Theme.textPrimary
                                             font.pixelSize: 11
-                                            font.weight: Font.Bold
-                                        }
-                                    }
-                                    Rectangle {
-                                        width: 54; height: 18; radius: 9
-                                        color: "#162338"
-                                        border.color: Theme.accent
-                                        border.width: 1
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "CURRENT"
-                                            color: Theme.accent
-                                            font.pixelSize: 9
                                             font.weight: Font.Bold
                                         }
                                     }

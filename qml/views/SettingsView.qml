@@ -1112,11 +1112,7 @@ Item {
                                                 anchors.fill: parent
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
-                                                onClicked: {
-                                                    if (!platformsSection.testingAll) {
-                                                        platformsSection.testSiteAt(index);
-                                                    }
-                                                }
+                                                onClicked: Qt.openUrlExternally(model.url)
                                             }
                                         }
                                     }

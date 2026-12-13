@@ -567,7 +567,8 @@ void DownloadManager::addBatchEpisodeDownloads(const QVariantList &episodes, con
         task.finalFilePath = finalFilePath;
         task.referer = epReferer;
         task.isAudioOnly = isAudioOnly;
-        task.useYtDlp = !isDirect && (epUrl.contains(".m3u8") || epUrl.contains("master.m3u8"));
+        bool isYtSearch = epUrl.startsWith("ytsearch", Qt::CaseInsensitive);
+        task.useYtDlp = isYtSearch || (!isDirect && (epUrl.contains(".m3u8") || epUrl.contains("master.m3u8")));
 
         DownloadItem item;
         item.id = id;
@@ -717,7 +718,8 @@ void DownloadManager::addDownload(const QString &url, const QString &title, cons
     QUrl parsedUrl(url.trimmed());
     QString pathLower = parsedUrl.path().toLower();
 
-    bool isWebPlatform = lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be") ||
+    bool isWebPlatform = lowerUrl.startsWith("ytsearch") ||
+                         lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be") ||
                          lowerUrl.contains("twitter.com") || lowerUrl.contains("x.com") ||
                          lowerUrl.contains("tiktok.com") || lowerUrl.contains("instagram.com") ||
                          lowerUrl.contains("vimeo.com") || lowerUrl.contains("reddit.com") ||

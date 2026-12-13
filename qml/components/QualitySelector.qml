@@ -719,9 +719,10 @@ Rectangle {
                     }
 
                     Text {
+                        property bool isAudioList: root.mediaInfo && root.mediaInfo.isAudioOnly
                         text: I18n.language === "tr"
-                              ? ("Bölüm Seçimi (" + root.selectedEpisodeIndices.length + " / " + ((root.mediaInfo && root.mediaInfo.availableEpisodes) ? root.mediaInfo.availableEpisodes.length : 0) + " Seçili)")
-                              : ("Select Episodes (" + root.selectedEpisodeIndices.length + " / " + ((root.mediaInfo && root.mediaInfo.availableEpisodes) ? root.mediaInfo.availableEpisodes.length : 0) + " Selected)")
+                              ? ((isAudioList ? "Şarkı Seçimi (" : "Bölüm Seçimi (") + root.selectedEpisodeIndices.length + " / " + ((root.mediaInfo && root.mediaInfo.availableEpisodes) ? root.mediaInfo.availableEpisodes.length : 0) + " Seçili)")
+                              : ((isAudioList ? "Select Tracks (" : "Select Episodes (") + root.selectedEpisodeIndices.length + " / " + ((root.mediaInfo && root.mediaInfo.availableEpisodes) ? root.mediaInfo.availableEpisodes.length : 0) + " Selected)")
                         color: Theme.textPrimary
                         font.pixelSize: 12
                         font.family: Theme.fontFamily
@@ -838,7 +839,7 @@ Rectangle {
                                 required property int index
                                 readonly property bool checked: root.selectedEpisodeIndices.indexOf(index) !== -1
 
-                                width: Math.max(92, epRow.implicitWidth + 20)
+                                width: Math.min(epFlow.width, Math.max(92, epRow.implicitWidth + 20))
                                 height: 32
                                 radius: Theme.radiusSm
                                 color: checked ? Qt.alpha(Theme.accent, 0.18) : (epHover.hovered ? Theme.bgCardHover : Theme.bgElevated)
@@ -875,6 +876,8 @@ Rectangle {
 
                                     Text {
                                         text: modelData.label || ((index + 1) + ". Bölüm")
+                                        width: Math.min(implicitWidth, Math.max(60, epFlow.width - 44))
+                                        elide: Text.ElideRight
                                         color: checked ? Theme.textPrimary : Theme.textSecondary
                                         font.pixelSize: 11
                                         font.family: Theme.fontFamily
