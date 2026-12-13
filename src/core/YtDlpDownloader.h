@@ -54,6 +54,7 @@ private slots:
 private:
     void parseOutputLine(const QString &line);
     bool tryAutoReconnect();
+    bool trySearchFallback();
 
     QString m_id;
     QString m_url;
@@ -66,6 +67,7 @@ private:
     bool m_impersonateRetried = false;
     bool m_firstProgressSent = false;
     int m_autoRetryCount = 0;
+    int m_searchFallbackStage = 0;
     static constexpr int kMaxAutoRetries = 4;
     double m_progress = 0.0;
     QString m_speedString;

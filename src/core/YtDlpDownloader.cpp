@@ -87,14 +87,15 @@ void YtDlpDownloader::start() {
     m_etaString.clear();
     emit runningChanged();
 
-    bool isYtSearch = m_url.trimmed().startsWith("ytsearch", Qt::CaseInsensitive);
-    QString encodedUrl = isYtSearch
+    bool isSearchUrl = m_url.trimmed().startsWith("ytsearch", Qt::CaseInsensitive) ||
+                       m_url.trimmed().startsWith("scsearch", Qt::CaseInsensitive);
+    QString encodedUrl = isSearchUrl
         ? m_url.trimmed()
         : QString::fromUtf8(QUrl::fromUserInput(m_url.trimmed()).toEncoded(QUrl::FullyEncoded));
     if (encodedUrl.isEmpty()) encodedUrl = m_url.trimmed();
 
     QString lowerUrl = encodedUrl.toLower();
-    bool isYouTube = isYtSearch || lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
+    bool isYouTube = isSearchUrl || lowerUrl.contains("youtube.com") || lowerUrl.contains("youtu.be");
     bool isHlsStream = lowerUrl.contains(".m3u8") || lowerUrl.contains("/nm.php") || lowerUrl.contains("pichive.online");
     bool isSeparateAudioHls = lowerUrl.contains("dramahot.") || lowerUrl.contains("drama1.");
     bool isSocial = lowerUrl.contains("instagram.com") || lowerUrl.contains("tiktok.com") ||
@@ -284,6 +285,52 @@ bool YtDlpDownloader::tryAutoReconnect() {
     return true;
 }
 
+bool YtDlpDownloader::trySearchFallback() {
+    if (m_isPaused) return false;
+    QString trimmed = m_url.trimmed();
+    if (!trimmed.startsWith("ytsearch1:", Qt::CaseInsensitive)) {
+        return false;
+    }
+
+    QString query = trimmed.mid(10).trimmed();
+    // Simplify multi-artist queries ("Artist1, Artist2, Artist3 - Title" -> "Artist1 Title")
+    QString simplified = query;
+    int dashIdx = query.indexOf(" - ");
+    if (dashIdx > 0) {
+        QString left = query.left(dashIdx).section(',', 0, 0).trimmed();
+        QString right = query.mid(dashIdx + 3).trimmed();
+        if (!left.isEmpty() && !right.isEmpty()) {
+            simplified = left + " " + right;
+        }
+    }
+
+    if (m_searchFallbackStage == 0 && simplified != query) {
+        m_searchFallbackStage = 1;
+        m_url = "ytsearch1:" + simplified;
+        if (m_process) {
+            m_process->deleteLater();
+            m_process = nullptr;
+        }
+        emit progressUpdated(-1, "Retrying search...", "--:--", -1, -1);
+        start();
+        return true;
+    }
+
+    if (m_searchFallbackStage < 2) {
+        m_searchFallbackStage = 2;
+        m_url = "scsearch1:" + simplified;
+        if (m_process) {
+            m_process->deleteLater();
+            m_process = nullptr;
+        }
+        emit progressUpdated(-1, "Trying SoundCloud...", "--:--", -1, -1);
+        start();
+        return true;
+    }
+
+    return false;
+}
+
 void YtDlpDownloader::onReadyReadStandardOutput() {
     if (!m_process) return;
     if (m_stallTimer && m_isRunning && !m_isPaused) m_stallTimer->start();
@@ -450,6 +497,9 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
             if (QFile::exists(finalPath)) {
                 QFile::remove(finalPath);
             }
+            if (trySearchFallback()) {
+                return;
+            }
             QString errorReason = "Download failed: Resulting media file is empty (0 bytes).";
             QString details = m_errorLogs.join("\n");
             emit downloadFailed(m_id, errorReason, details);
@@ -488,6 +538,10 @@ void YtDlpDownloader::onProcessFinished(int exitCode, QProcess::ExitStatus exitS
                 m_process = nullptr;
             }
             start();
+            return;
+        }
+
+        if (trySearchFallback()) {
             return;
         }
 

@@ -4436,7 +4436,9 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
                     if (trkTitle.isEmpty()) continue;
 
                     QString displayTitle = trkArtist.isEmpty() ? trkTitle : QString("%1 - %2").arg(trkArtist, trkTitle);
-                    QString searchUrl = QString("ytsearch1:%1").arg(displayTitle);
+                    QString primaryArtist = trkArtist.section(',', 0, 0).trimmed();
+                    QString searchQuery = primaryArtist.isEmpty() ? trkTitle : QString("%1 %2").arg(primaryArtist, trkTitle);
+                    QString searchUrl = QString("ytsearch1:%1").arg(searchQuery);
 
                     QVariantMap ep;
                     ep["season"] = 1;
