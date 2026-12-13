@@ -906,38 +906,48 @@ Item {
 
                             ListModel {
                                 id: supportedSitesModel
-                                ListElement { name: "Diziwatch"; domain: "diziwatch.app"; url: "https://diziwatch.app/"; status: 1 }
-                                ListElement { name: "AnimeciX"; domain: "animecix.tv"; url: "https://animecix.tv/"; status: 1 }
-                                ListElement { name: "OpenAnime"; domain: "openani.me"; url: "https://openani.me/"; status: 1 }
-                                ListElement { name: "SonAnime"; domain: "sonanime.com"; url: "https://sonanime.com/"; status: 1 }
-                                ListElement { name: "AniArşiv"; domain: "aniarsiv.com"; url: "https://aniarsiv.com/"; status: 1 }
-                                ListElement { name: "HiAnimes"; domain: "hianimes.se"; url: "https://hianimes.se/"; status: 1 }
-                                ListElement { name: "TürkAnime TV"; domain: "turkanime.to"; url: "https://turkanime.to/"; status: 1 }
-                                ListElement { name: "YouTube"; domain: "youtube.com"; url: "https://www.youtube.com/"; status: 1 }
-                                ListElement { name: "Instagram"; domain: "instagram.com"; url: "https://www.instagram.com/"; status: 1 }
-                                ListElement { name: "TikTok"; domain: "tiktok.com"; url: "https://www.tiktok.com/"; status: 1 }
-                                ListElement { name: "X / Twitter"; domain: "x.com"; url: "https://x.com/"; status: 1 }
-                                ListElement { name: "Facebook"; domain: "facebook.com"; url: "https://www.facebook.com/"; status: 1 }
-                                ListElement { name: "Reddit"; domain: "reddit.com"; url: "https://www.reddit.com/"; status: 1 }
-                                ListElement { name: "Twitch"; domain: "twitch.tv"; url: "https://www.twitch.tv/"; status: 1 }
-                                ListElement { name: "Vimeo"; domain: "vimeo.com"; url: "https://vimeo.com/"; status: 1 }
-                                ListElement { name: "Dailymotion"; domain: "dailymotion.com"; url: "https://www.dailymotion.com/"; status: 1 }
-                                ListElement { name: "Rumble"; domain: "rumble.com"; url: "https://rumble.com/"; status: 1 }
-                                ListElement { name: "Bilibili"; domain: "bilibili.com"; url: "https://www.bilibili.com/"; status: 1 }
-                                ListElement { name: "VK"; domain: "vk.com"; url: "https://vk.com/"; status: 1 }
-                                ListElement { name: "Streamable"; domain: "streamable.com"; url: "https://streamable.com/"; status: 1 }
-                                ListElement { name: "Threads"; domain: "threads.net"; url: "https://www.threads.net/"; status: 1 }
-                                ListElement { name: "Bluesky"; domain: "bsky.app"; url: "https://bsky.app/"; status: 1 }
-                                ListElement { name: "Pinterest"; domain: "pinterest.com"; url: "https://www.pinterest.com/"; status: 1 }
-                                ListElement { name: "Spotify"; domain: "spotify.com"; url: "https://open.spotify.com/"; status: 1 }
-                                ListElement { name: "SoundCloud"; domain: "soundcloud.com"; url: "https://soundcloud.com/"; status: 1 }
-                                ListElement { name: "Bandcamp"; domain: "bandcamp.com"; url: "https://bandcamp.com/"; status: 1 }
-                                ListElement { name: "Mixcloud"; domain: "mixcloud.com"; url: "https://www.mixcloud.com/"; status: 1 }
+                                ListElement { name: "Diziwatch"; domain: "diziwatch.app"; url: "https://diziwatch.app/"; status: 0; blocked: true }
+                                ListElement { name: "AnimeciX"; domain: "animecix.tv"; url: "https://animecix.tv/"; status: 1; blocked: false }
+                                ListElement { name: "OpenAnime"; domain: "openani.me"; url: "https://openani.me/"; status: 0; blocked: true }
+                                ListElement { name: "SonAnime"; domain: "sonanime.com"; url: "https://sonanime.com/"; status: 1; blocked: false }
+                                ListElement { name: "AniArşiv"; domain: "aniarsiv.com"; url: "https://aniarsiv.com/"; status: 1; blocked: false }
+                                ListElement { name: "HiAnimes"; domain: "hianimes.se"; url: "https://hianimes.se/"; status: 1; blocked: false }
+                                ListElement { name: "TürkAnime TV"; domain: "turkanime.to"; url: "https://turkanime.to/"; status: 1; blocked: false }
+                                ListElement { name: "YouTube"; domain: "youtube.com"; url: "https://www.youtube.com/"; status: 1; blocked: false }
+                                ListElement { name: "Instagram"; domain: "instagram.com"; url: "https://www.instagram.com/"; status: 1; blocked: false }
+                                ListElement { name: "TikTok"; domain: "tiktok.com"; url: "https://www.tiktok.com/"; status: 1; blocked: false }
+                                ListElement { name: "X / Twitter"; domain: "x.com"; url: "https://x.com/"; status: 1; blocked: false }
+                                ListElement { name: "Facebook"; domain: "facebook.com"; url: "https://www.facebook.com/"; status: 1; blocked: false }
+                                ListElement { name: "Reddit"; domain: "reddit.com"; url: "https://www.reddit.com/"; status: 1; blocked: false }
+                                ListElement { name: "Twitch"; domain: "twitch.tv"; url: "https://www.twitch.tv/"; status: 1; blocked: false }
+                                ListElement { name: "Vimeo"; domain: "vimeo.com"; url: "https://vimeo.com/"; status: 1; blocked: false }
+                                ListElement { name: "Dailymotion"; domain: "dailymotion.com"; url: "https://www.dailymotion.com/"; status: 1; blocked: false }
+                                ListElement { name: "Rumble"; domain: "rumble.com"; url: "https://rumble.com/"; status: 1; blocked: false }
+                                ListElement { name: "Bilibili"; domain: "bilibili.com"; url: "https://www.bilibili.com/"; status: 1; blocked: false }
+                                ListElement { name: "VK"; domain: "vk.com"; url: "https://vk.com/"; status: 1; blocked: false }
+                                ListElement { name: "Streamable"; domain: "streamable.com"; url: "https://streamable.com/"; status: 1; blocked: false }
+                                ListElement { name: "Threads"; domain: "threads.net"; url: "https://www.threads.net/"; status: 1; blocked: false }
+                                ListElement { name: "Bluesky"; domain: "bsky.app"; url: "https://bsky.app/"; status: 1; blocked: false }
+                                ListElement { name: "Pinterest"; domain: "pinterest.com"; url: "https://www.pinterest.com/"; status: 1; blocked: false }
+                                ListElement { name: "Spotify"; domain: "spotify.com"; url: "https://open.spotify.com/"; status: 1; blocked: false }
+                                ListElement { name: "SoundCloud"; domain: "soundcloud.com"; url: "https://soundcloud.com/"; status: 1; blocked: false }
+                                ListElement { name: "Bandcamp"; domain: "bandcamp.com"; url: "https://bandcamp.com/"; status: 1; blocked: false }
+                                ListElement { name: "Mixcloud"; domain: "mixcloud.com"; url: "https://www.mixcloud.com/"; status: 1; blocked: false }
                             }
 
                             function testSiteAt(idx) {
                                 var item = supportedSitesModel.get(idx);
                                 if (!item) return;
+                                if (item.blocked) {
+                                    supportedSitesModel.setProperty(idx, "status", 0);
+                                    if (platformsSection.pendingTests > 0) {
+                                        platformsSection.pendingTests--;
+                                        if (platformsSection.pendingTests === 0) {
+                                            platformsSection.testingAll = false;
+                                        }
+                                    }
+                                    return;
+                                }
                                 supportedSitesModel.setProperty(idx, "status", 2);
                                 var xhr = new XMLHttpRequest();
                                 var finished = false;
