@@ -4436,7 +4436,7 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
                     if (trkTitle.isEmpty()) continue;
 
                     QString displayTitle = trkArtist.isEmpty() ? trkTitle : QString("%1 - %2").arg(trkArtist, trkTitle);
-                    QString searchUrl = QString("ytsearch1:%1 topic").arg(displayTitle);
+                    QString searchUrl = QString("ytsearch1:%1").arg(displayTitle);
 
                     QVariantMap ep;
                     ep["season"] = 1;
@@ -4550,10 +4550,11 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
         }
     }
 
-    QString searchQuery = artist.isEmpty() ? QString("%1 topic").arg(m_spotifyTitle) : QString("%1 - %2 topic").arg(artist, m_spotifyTitle);
+    QString searchQuery = artist.isEmpty() ? m_spotifyTitle : QString("%1 - %2").arg(artist, m_spotifyTitle);
     QString displayTitle = artist.isEmpty() ? m_spotifyTitle : QString("%1 - %2").arg(artist, m_spotifyTitle);
     m_spotifyTitle = displayTitle;
 
+    m_searchScFallback = false;
     startSearchFallback(searchQuery, displayTitle, artist, m_spotifyThumb, "Spotify", spotifyDurationSec);
 }
 
@@ -4566,6 +4567,7 @@ void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString 
     m_searchAuthor = displayAuthor;
     m_searchThumb = displayThumb;
     m_searchSource = sourceName;
+    m_searchQuery = searchQuery;
     m_searchTargetDurationSec = targetDurationSec;
 
     QString ytDlpExe = FFmpegProcessor::findYtDlpExecutable();
@@ -4577,7 +4579,13 @@ void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString 
     }
 
     m_ytDlpProcess = new QProcess(this);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert("PYTHONIOENCODING", "utf-8");
+    env.insert("PYTHONUTF8", "1");
+    m_ytDlpProcess->setProcessEnvironment(env);
+
     QStringList args;
+    args << "--encoding" << "utf-8";
     args << "--flat-playlist";
     args << "--print" << "%(title)s|||%(uploader)s|||%(duration)s|||%(duration_string)s|||%(thumbnail)s|||%(url)s";
     args << "--no-warnings";
@@ -4586,7 +4594,7 @@ void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString 
         args << "--proxy" << ProxyManager::instance()->proxyUrl();
         args << "--geo-bypass";
     }
-    args << QString("ytsearch5:%1").arg(searchQuery);
+    args << QString("%1:%2").arg(m_searchScFallback ? "scsearch3" : "ytsearch5", searchQuery);
 
     connect(m_ytDlpProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &UrlAnalyzer::onSearchFallbackFinished);
     m_ytDlpProcess->start(ytDlpExe, args);
@@ -4695,6 +4703,15 @@ void UrlAnalyzer::onSearchFallbackFinished(int exitCode, QProcess::ExitStatus ex
         }
     }
 
+    if (!m_searchScFallback && !m_searchQuery.isEmpty()) {
+        m_searchScFallback = true;
+        m_isAnalyzing = true;
+        emit analyzingChanged();
+        startSearchFallback(m_searchQuery, m_searchTitle, m_searchAuthor, m_searchThumb, m_searchSource, m_searchTargetDurationSec);
+        return;
+    }
+
+    m_searchScFallback = false;
     emit analysisError(QString("%1 parçası (%2) DRM ile şifrelenmiş ve alternatif serbest akış bulunamadı.").arg(m_searchSource, m_searchTitle));
 }
 
@@ -4778,6 +4795,7 @@ void UrlAnalyzer::onSoundCloudDrmFinished() {
         return;
     }
 
-    QString searchQuery = artist.isEmpty() ? QString("%1 topic").arg(title) : QString("%1 - %2 topic").arg(artist, title);
+    QString searchQuery = artist.isEmpty() ? title : QString("%1 - %2").arg(artist, title);
+    m_searchScFallback = false;
     startSearchFallback(searchQuery, title, artist, thumb, "SoundCloud (DRM)");
 }

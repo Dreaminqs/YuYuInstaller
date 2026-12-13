@@ -93,7 +93,9 @@ private:
     QString m_searchAuthor;
     QString m_searchThumb;
     QString m_searchSource;
+    QString m_searchQuery;
     int m_searchTargetDurationSec = 0;
+    bool m_searchScFallback = false;
     QUrl m_pendingIframeUrl;
     QString m_pendingTitle;
     QString m_pendingThumb;
