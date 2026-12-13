@@ -4436,7 +4436,7 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
                     if (trkTitle.isEmpty()) continue;
 
                     QString displayTitle = trkArtist.isEmpty() ? trkTitle : QString("%1 - %2").arg(trkArtist, trkTitle);
-                    QString searchUrl = QString("ytsearch1:%1 audio").arg(displayTitle);
+                    QString searchUrl = QString("ytsearch1:%1 topic").arg(displayTitle);
 
                     QVariantMap ep;
                     ep["season"] = 1;
@@ -4540,22 +4540,33 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
         return;
     }
 
-    QString searchQuery = artist.isEmpty() ? m_spotifyTitle : QString("%1 %2").arg(artist, m_spotifyTitle);
+    int spotifyDurationSec = 0;
+    QRegularExpression embedDurRe(R"raw("duration"\s*:\s*(\d+))raw");
+    auto mEmbedDur = embedDurRe.match(html);
+    if (mEmbedDur.hasMatch()) {
+        qint64 durMs = mEmbedDur.captured(1).toLongLong();
+        if (durMs > 10000 && durMs < 7200000) {
+            spotifyDurationSec = static_cast<int>(durMs / 1000);
+        }
+    }
+
+    QString searchQuery = artist.isEmpty() ? QString("%1 topic").arg(m_spotifyTitle) : QString("%1 - %2 topic").arg(artist, m_spotifyTitle);
     QString displayTitle = artist.isEmpty() ? m_spotifyTitle : QString("%1 - %2").arg(artist, m_spotifyTitle);
     m_spotifyTitle = displayTitle;
 
-    startSearchFallback(searchQuery, displayTitle, artist, m_spotifyThumb, "Spotify");
+    startSearchFallback(searchQuery, displayTitle, artist, m_spotifyThumb, "Spotify", spotifyDurationSec);
 }
 
 void UrlAnalyzer::onSpotifySearchFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     onSearchFallbackFinished(exitCode, exitStatus);
 }
 
-void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString &displayTitle, const QString &displayAuthor, const QString &displayThumb, const QString &sourceName) {
+void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString &displayTitle, const QString &displayAuthor, const QString &displayThumb, const QString &sourceName, int targetDurationSec) {
     m_searchTitle = displayTitle;
     m_searchAuthor = displayAuthor;
     m_searchThumb = displayThumb;
     m_searchSource = sourceName;
+    m_searchTargetDurationSec = targetDurationSec;
 
     QString ytDlpExe = FFmpegProcessor::findYtDlpExecutable();
     if (ytDlpExe.isEmpty()) {
@@ -4567,15 +4578,15 @@ void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString 
 
     m_ytDlpProcess = new QProcess(this);
     QStringList args;
-    args << "--print" << "%(title)s|||%(uploader)s|||%(duration_string)s|||%(thumbnail)s|||%(webpage_url)s";
+    args << "--flat-playlist";
+    args << "--print" << "%(title)s|||%(uploader)s|||%(duration)s|||%(duration_string)s|||%(thumbnail)s|||%(url)s";
     args << "--no-warnings";
-    args << "--no-playlist";
     args << "--no-check-certificates";
     if (ProxyManager::instance() && !ProxyManager::instance()->proxyUrl().isEmpty()) {
         args << "--proxy" << ProxyManager::instance()->proxyUrl();
         args << "--geo-bypass";
     }
-    args << QString("ytsearch1:%1").arg(searchQuery);
+    args << QString("ytsearch5:%1").arg(searchQuery);
 
     connect(m_ytDlpProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &UrlAnalyzer::onSearchFallbackFinished);
     m_ytDlpProcess->start(ytDlpExe, args);
@@ -4592,30 +4603,96 @@ void UrlAnalyzer::onSearchFallbackFinished(int exitCode, QProcess::ExitStatus ex
     m_ytDlpProcess = nullptr;
 
     if (exitStatus == QProcess::NormalExit && exitCode == 0 && !output.isEmpty()) {
-        QStringList parts = output.split("|||");
-        QString title = parts.value(0).trimmed();
-        QString author = (parts.size() > 1) ? parts.value(1).trimmed() : "";
-        QString duration = (parts.size() > 2) ? parts.value(2).trimmed() : "";
-        QString ytThumb = (parts.size() > 3) ? parts.value(3).trimmed() : "";
-        QString webpageUrl = (parts.size() > 4) ? parts.value(4).trimmed() : "";
+        const QStringList lines = output.split('\n', Qt::SkipEmptyParts);
+        const QString origLower = m_searchTitle.toLower();
+        const QString artistLower = m_searchAuthor.toLower().trimmed();
+        static const QStringList noisyTags = {
+            "live", "remix", "slowed", "reverb", "nightcore", "cover",
+            "karaoke", "instrumental", "8d", "sped up", "mashup",
+            "reaction", "concert", "lyrics", "lyric", "drum", "guitar", "piano"
+        };
 
-        if (m_currentInfo) {
-            m_currentInfo->deleteLater();
+        int bestScore = -100000;
+        QString bestTitle, bestAuthor, bestDuration, bestThumb, bestUrl;
+
+        for (int i = 0; i < lines.size(); ++i) {
+            QStringList parts = lines.at(i).trimmed().split("|||");
+            if (parts.size() < 6) continue;
+
+            QString candTitle = parts.value(0).trimmed();
+            QString candUploader = parts.value(1).trimmed();
+            int candDurSec = static_cast<int>(parts.value(2).trimmed().toDouble());
+            QString candDurStr = parts.value(3).trimmed();
+            QString candThumb = parts.value(4).trimmed();
+            QString candUrl = parts.value(5).trimmed();
+            if (candUrl.isEmpty() || candUrl == "NA") continue;
+            if (!candUrl.startsWith("http")) {
+                candUrl = "https://www.youtube.com/watch?v=" + candUrl;
+            }
+
+            QString tLow = candTitle.toLower();
+            QString uLow = candUploader.toLower();
+            int score = (5 - i);
+
+            if (uLow.endsWith(" - topic")) {
+                score += (!artistLower.isEmpty() && uLow.contains(artistLower)) ? 55 : 25;
+            } else if (!artistLower.isEmpty() && uLow.contains(artistLower)) {
+                score += 35;
+            }
+
+            if (tLow.contains("official audio") || tLow.contains("(audio)")) {
+                score += 25;
+            }
+            if (tLow.contains("official video") || tLow.contains("music video") || tLow.contains("official mv")) {
+                score -= 25;
+            }
+
+            for (const QString &tag : noisyTags) {
+                if (tLow.contains(tag) && !origLower.contains(tag)) {
+                    score -= 45;
+                }
+            }
+
+            if (m_searchTargetDurationSec > 0 && candDurSec > 0) {
+                int diff = qAbs(candDurSec - m_searchTargetDurationSec);
+                if (diff <= 5) score += 45;
+                else if (diff <= 12) score += 20;
+                else if (diff <= 25) score += 5;
+                else if (diff > 45) score -= 35;
+            }
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestTitle = candTitle;
+                bestAuthor = candUploader;
+                bestDuration = (candDurStr != "NA" && !candDurStr.isEmpty()) ? candDurStr : "";
+                if (bestDuration.isEmpty() && candDurSec > 0) {
+                    bestDuration = QString("%1:%2").arg(candDurSec / 60).arg(candDurSec % 60, 2, 10, QChar('0'));
+                }
+                bestThumb = (candThumb != "NA") ? candThumb : "";
+                bestUrl = candUrl;
+            }
         }
-        m_currentInfo = new MediaInfo(this);
-        m_currentInfo->setUrl(webpageUrl.isEmpty() ? m_analyzingUrl : webpageUrl);
-        m_currentInfo->setTitle(m_searchTitle.isEmpty() ? title : m_searchTitle);
-        m_currentInfo->setAuthor(m_searchAuthor.isEmpty() ? QString("%1 • %2").arg(m_searchSource, author) : QString("%1 • %2").arg(m_searchSource, m_searchAuthor));
-        m_currentInfo->setDuration(duration);
-        m_currentInfo->setThumbnailUrl(normalizeThumbnailForQt(m_searchThumb.isEmpty() ? ytThumb : m_searchThumb, webpageUrl.isEmpty() ? m_analyzingUrl : webpageUrl));
-        m_currentInfo->setIsDirectFile(false);
-        m_currentInfo->setIsAudioOnly(true);
 
-        populateWebStreamOptions(m_currentInfo);
+        if (!bestUrl.isEmpty()) {
+            if (m_currentInfo) {
+                m_currentInfo->deleteLater();
+            }
+            m_currentInfo = new MediaInfo(this);
+            m_currentInfo->setUrl(bestUrl);
+            m_currentInfo->setTitle(m_searchTitle.isEmpty() ? bestTitle : m_searchTitle);
+            m_currentInfo->setAuthor(m_searchAuthor.isEmpty() ? QString("%1 • %2").arg(m_searchSource, bestAuthor) : QString("%1 • %2").arg(m_searchSource, m_searchAuthor));
+            m_currentInfo->setDuration(bestDuration);
+            m_currentInfo->setThumbnailUrl(normalizeThumbnailForQt(m_searchThumb.isEmpty() ? bestThumb : m_searchThumb, bestUrl));
+            m_currentInfo->setIsDirectFile(false);
+            m_currentInfo->setIsAudioOnly(true);
 
-        emit mediaInfoChanged();
-        emit analysisSuccess(m_currentInfo);
-        return;
+            populateWebStreamOptions(m_currentInfo);
+
+            emit mediaInfoChanged();
+            emit analysisSuccess(m_currentInfo);
+            return;
+        }
     }
 
     emit analysisError(QString("%1 parçası (%2) DRM ile şifrelenmiş ve alternatif serbest akış bulunamadı.").arg(m_searchSource, m_searchTitle));
@@ -4701,6 +4778,6 @@ void UrlAnalyzer::onSoundCloudDrmFinished() {
         return;
     }
 
-    QString searchQuery = artist.isEmpty() ? title : QString("%1 %2").arg(artist, title);
+    QString searchQuery = artist.isEmpty() ? QString("%1 topic").arg(title) : QString("%1 - %2 topic").arg(artist, title);
     startSearchFallback(searchQuery, title, artist, thumb, "SoundCloud (DRM)");
 }

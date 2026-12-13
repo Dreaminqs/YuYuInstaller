@@ -44,7 +44,7 @@ private slots:
 private:
     void startSpotifyResolve(const QUrl &url);
     void startSoundCloudDrmFallback(const QUrl &url);
-    void startSearchFallback(const QString &searchQuery, const QString &displayTitle, const QString &displayAuthor, const QString &displayThumb, const QString &sourceName);
+    void startSearchFallback(const QString &searchQuery, const QString &displayTitle, const QString &displayAuthor, const QString &displayThumb, const QString &sourceName, int targetDurationSec = 0);
     void startYouTubeOembedProbe(const QUrl &url);
     void startDiziwatchResolve(const QUrl &url);
     void startPichiveResolve(const QUrl &iframeUrl, const QString &title, const QString &thumb);
@@ -93,6 +93,7 @@ private:
     QString m_searchAuthor;
     QString m_searchThumb;
     QString m_searchSource;
+    int m_searchTargetDurationSec = 0;
     QUrl m_pendingIframeUrl;
     QString m_pendingTitle;
     QString m_pendingThumb;
