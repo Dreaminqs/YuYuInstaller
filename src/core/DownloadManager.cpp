@@ -324,7 +324,7 @@ int DownloadManager::effectiveConcurrentLimit() const {
     if (m_sequentialMode) {
         return 1;
     }
-    return 0; // 0 means unlimited (All at Once)
+    return 3; // Cap parallel yt-dlp/ffmpeg processes to prevent RAM spikes on large playlists
 }
 
 void DownloadManager::setSequentialMode(bool seq) {
@@ -538,7 +538,7 @@ void DownloadManager::addBatchEpisodeDownloads(const QVariantList &episodes, con
     bool isAudioOnly = formatId.startsWith("audio_");
     QString extension = isAudioOnly ? (formatId.contains("m4a") ? ".m4a" : ".mp3") : ".mp4";
 
-    int maxParallelBatch = m_sequentialMode ? 1 : 2;
+    int maxParallelBatch = effectiveConcurrentLimit();
 
     for (const QVariant &v : episodes) {
         QVariantMap map = v.toMap();
@@ -600,22 +600,30 @@ void DownloadManager::addBatchEpisodeDownloads(const QVariantList &episodes, con
 }
 
 void DownloadManager::startAllQueuedTasks() {
+    int limit = effectiveConcurrentLimit();
+    int activeCount = countActiveDownloads();
     auto keys = m_queuedTasks.keys();
     for (const QString &id : keys) {
+        if (limit > 0 && activeCount >= limit) break;
         if (m_queuedTasks.contains(id)) {
             startTask(m_queuedTasks.take(id));
+            activeCount++;
         }
     }
     for (auto it = m_activeHttpDownloads.begin(); it != m_activeHttpDownloads.end(); ++it) {
+        if (limit > 0 && activeCount >= limit) break;
         if (it.value() && !it.value()->isRunning()) {
             m_queueModel.updateStatus(it.key(), "Downloading");
             it.value()->resume();
+            activeCount++;
         }
     }
     for (auto it = m_activeYtDlpDownloads.begin(); it != m_activeYtDlpDownloads.end(); ++it) {
+        if (limit > 0 && activeCount >= limit) break;
         if (it.value() && !it.value()->isRunning()) {
             m_queueModel.updateStatus(it.key(), "Downloading");
             it.value()->resume();
+            activeCount++;
         }
     }
 }
