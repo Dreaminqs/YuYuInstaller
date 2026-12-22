@@ -102,7 +102,6 @@ Item {
                                     width: parent.width
                                     spacing: 10
 
-                                    // English
                                     Rectangle {
                                         width: (parent.width - 10) / 2
                                         height: 38
@@ -149,7 +148,6 @@ Item {
                                         }
                                     }
 
-                                    // Türkçe
                                     Rectangle {
                                         width: (parent.width - 10) / 2
                                         height: 38
@@ -365,7 +363,6 @@ Item {
                 }
             }
 
-            // GROUP 3: CORE ENGINES (FFmpeg + yt-dlp + C++20 in one grouped card)
             Column {
                 width: parent.width
                 spacing: 8
@@ -391,7 +388,6 @@ Item {
                         id: enginesCol
                         width: parent.width
 
-                        // Engine Row 1: FFmpeg
                         Item {
                             width: parent.width
                             height: 68

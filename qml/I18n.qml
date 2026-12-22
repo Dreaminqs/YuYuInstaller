@@ -4,7 +4,6 @@ import QtQuick
 QtObject {
     id: root
 
-    // Supported: "en", "tr" - Default: English ("en")
     property string language: (typeof downloadManager !== "undefined" && downloadManager) ? downloadManager.language : "en"
 
     readonly property var translations: ({

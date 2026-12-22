@@ -39,7 +39,6 @@ ApplicationWindow {
         }
     }
 
-    // Base dark fallback
     Rectangle {
         anchors.fill: parent
         color: "#0a0d13"
