@@ -1,4 +1,5 @@
 #include "UpdateManager.h"
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -11,6 +12,22 @@
 #include <QDebug>
 #include <QRegularExpression>
 
+// Parses GitHub's "sha256:<64 hex chars>" asset digest; returns empty if missing or malformed.
+static QByteArray parseSha256Digest(const QString &digest) {
+    static const QRegularExpression re("^sha256:([0-9a-f]{64})$", QRegularExpression::CaseInsensitiveOption);
+    const auto match = re.match(digest.trimmed());
+    return match.hasMatch() ? QByteArray::fromHex(match.captured(1).toLatin1()) : QByteArray();
+}
+
+static QByteArray fileSha256(const QString &path) {
+    QFile file(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) {
+        return QByteArray();
+    }
+    return hash.result();
+}
+
 UpdateManager::UpdateManager(QObject *parent)
     : QObject(parent)
 {
@@ -19,11 +36,17 @@ UpdateManager::UpdateManager(QObject *parent)
 
 UpdateManager::~UpdateManager() {
     cancelDownload();
-    if (m_checkReply) {
-        m_checkReply->abort();
-        m_checkReply->deleteLater();
-        m_checkReply = nullptr;
-    }
+    abortReply(m_checkReply);
+}
+
+void UpdateManager::abortReply(QNetworkReply *&reply) {
+    if (!reply) return;
+    // abort() emits finished() synchronously; detach first so our slots can't re-enter and clear the pointer
+    QNetworkReply *old = reply;
+    reply = nullptr;
+    disconnect(old, nullptr, this, nullptr);
+    old->abort();
+    old->deleteLater();
 }
 
 void UpdateManager::checkForUpdates(bool silent) {
@@ -44,10 +67,7 @@ void UpdateManager::checkForUpdates(bool silent) {
     request.setRawHeader("Accept", "application/vnd.github.v3+json");
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
 
-    if (m_checkReply) {
-        m_checkReply->abort();
-        m_checkReply->deleteLater();
-    }
+    abortReply(m_checkReply);
 
     m_checkReply = m_netManager.get(request);
     connect(m_checkReply, &QNetworkReply::finished, this, &UpdateManager::onCheckReplyFinished);
@@ -94,11 +114,13 @@ void UpdateManager::onCheckReplyFinished() {
     QJsonArray assets = rootObj.value("assets").toArray();
 
     QString foundDownloadUrl;
+    QByteArray foundSha256;
     for (const auto &val : assets) {
         QJsonObject asset = val.toObject();
         QString name = asset.value("name").toString();
         if (name.endsWith(".exe", Qt::CaseInsensitive)) {
             foundDownloadUrl = asset.value("browser_download_url").toString();
+            foundSha256 = parseSha256Digest(asset.value("digest").toString());
             if (name.contains("Setup", Qt::CaseInsensitive)) {
                 break; // Preferred setup installer
             }
@@ -112,6 +134,7 @@ void UpdateManager::onCheckReplyFinished() {
     emit releaseNotesChanged();
 
     m_downloadUrl = foundDownloadUrl;
+    m_expectedSha256 = foundSha256;
     emit downloadUrlChanged();
 
     if (isNewerVersion(tagName, m_currentVersion)) {
@@ -156,6 +179,12 @@ void UpdateManager::startDownloadAndInstall() {
     if (m_downloading) return;
     if (m_downloadUrl.isEmpty()) {
         m_statusMessage = "Download package not found in this release.";
+        emit statusMessageChanged();
+        return;
+    }
+
+    if (m_expectedSha256.isEmpty()) {
+        m_statusMessage = "Update cannot be verified: release has no SHA-256 checksum.";
         emit statusMessageChanged();
         return;
     }
@@ -215,14 +244,15 @@ void UpdateManager::onDownloadFinished() {
     QString errString;
 
     if (m_downloadReply->error() == QNetworkReply::NoError && m_tempFile) {
+        m_tempFile->write(m_downloadReply->readAll());
         m_tempFile->flush();
         m_tempFile->close();
 
-        qint64 size = m_tempFile->size();
-        if (size > 1024 * 500) { // Valid installer > 500 KB
+        // Hash what is actually on disk so short writes are caught too
+        if (!m_expectedSha256.isEmpty() && fileSha256(m_tempFilePath) == m_expectedSha256) {
             success = true;
         } else {
-            errString = "Downloaded file is corrupted or too small.";
+            errString = "SHA-256 verification failed. The file was deleted.";
         }
     } else {
         errString = m_downloadReply->errorString();
@@ -269,11 +299,7 @@ void UpdateManager::onDownloadFinished() {
 }
 
 void UpdateManager::cancelDownload() {
-    if (m_downloadReply) {
-        m_downloadReply->abort();
-        m_downloadReply->deleteLater();
-        m_downloadReply = nullptr;
-    }
+    abortReply(m_downloadReply);
     if (m_tempFile) {
         m_tempFile->close();
         delete m_tempFile;
