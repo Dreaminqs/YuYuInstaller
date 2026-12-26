@@ -851,79 +851,26 @@ Item {
                             width: parent.width
                             implicitHeight: platformsCol.implicitHeight + 28
 
-                            property bool testingAll: false
-                            property int pendingTests: 0
+                            property string hoveredInfo: ""
 
-                            ListModel {
-                                id: supportedSitesModel
-                                ListElement { name: "Diziwatch"; domain: "diziwatch.app"; url: "https://diziwatch.app/"; status: 0; blocked: true }
-                                ListElement { name: "AnimeciX"; domain: "animecix.tv"; url: "https://animecix.tv/"; status: 1; blocked: false }
-                                ListElement { name: "OpenAnime"; domain: "openani.me"; url: "https://openani.me/"; status: 0; blocked: true }
-                                ListElement { name: "SonAnime"; domain: "sonanime.com"; url: "https://sonanime.com/"; status: 1; blocked: false }
-                                ListElement { name: "AniArşiv"; domain: "aniarsiv.com"; url: "https://aniarsiv.com/"; status: 1; blocked: false }
-                                ListElement { name: "HiAnimes"; domain: "hianimes.se"; url: "https://hianimes.se/"; status: 1; blocked: false }
-                                ListElement { name: "TürkAnime TV"; domain: "turkanime.to"; url: "https://turkanime.to/"; status: 1; blocked: false }
-                                ListElement { name: "YouTube"; domain: "youtube.com"; url: "https://www.youtube.com/"; status: 1; blocked: false }
-                                ListElement { name: "Instagram"; domain: "instagram.com"; url: "https://www.instagram.com/"; status: 1; blocked: false }
-                                ListElement { name: "TikTok"; domain: "tiktok.com"; url: "https://www.tiktok.com/"; status: 1; blocked: false }
-                                ListElement { name: "X / Twitter"; domain: "x.com"; url: "https://x.com/"; status: 1; blocked: false }
-                                ListElement { name: "Facebook"; domain: "facebook.com"; url: "https://www.facebook.com/"; status: 1; blocked: false }
-                                ListElement { name: "Reddit"; domain: "reddit.com"; url: "https://www.reddit.com/"; status: 1; blocked: false }
-                                ListElement { name: "Twitch"; domain: "twitch.tv"; url: "https://www.twitch.tv/"; status: 1; blocked: false }
-                                ListElement { name: "Vimeo"; domain: "vimeo.com"; url: "https://vimeo.com/"; status: 1; blocked: false }
-                                ListElement { name: "Dailymotion"; domain: "dailymotion.com"; url: "https://www.dailymotion.com/"; status: 1; blocked: false }
-                                ListElement { name: "Rumble"; domain: "rumble.com"; url: "https://rumble.com/"; status: 1; blocked: false }
-                                ListElement { name: "Bilibili"; domain: "bilibili.com"; url: "https://www.bilibili.com/"; status: 1; blocked: false }
-                                ListElement { name: "VK"; domain: "vk.com"; url: "https://vk.com/"; status: 1; blocked: false }
-                                ListElement { name: "Streamable"; domain: "streamable.com"; url: "https://streamable.com/"; status: 1; blocked: false }
-                                ListElement { name: "Threads"; domain: "threads.net"; url: "https://www.threads.net/"; status: 1; blocked: false }
-                                ListElement { name: "Bluesky"; domain: "bsky.app"; url: "https://bsky.app/"; status: 1; blocked: false }
-                                ListElement { name: "Pinterest"; domain: "pinterest.com"; url: "https://www.pinterest.com/"; status: 1; blocked: false }
-                                ListElement { name: "Spotify"; domain: "spotify.com"; url: "https://open.spotify.com/"; status: 1; blocked: false }
-                                ListElement { name: "SoundCloud"; domain: "soundcloud.com"; url: "https://soundcloud.com/"; status: 1; blocked: false }
-                                ListElement { name: "Bandcamp"; domain: "bandcamp.com"; url: "https://bandcamp.com/"; status: 1; blocked: false }
-                                ListElement { name: "Mixcloud"; domain: "mixcloud.com"; url: "https://www.mixcloud.com/"; status: 1; blocked: false }
-                            }
-
-                            function testSiteAt(idx) {
-                                var item = supportedSitesModel.get(idx);
-                                if (!item) return;
-                                if (item.blocked) {
-                                    supportedSitesModel.setProperty(idx, "status", 0);
-                                    if (platformsSection.pendingTests > 0) {
-                                        platformsSection.pendingTests--;
-                                        if (platformsSection.pendingTests === 0) {
-                                            platformsSection.testingAll = false;
-                                        }
-                                    }
-                                    return;
+                            function statusColor(status) {
+                                switch (status) {
+                                case 1: return "#3b82f6"      // testing
+                                case 2: return "#10b981"      // stream found
+                                case 3: return "#f59e0b"      // site up, stream not resolved
+                                case 4: return Theme.error    // site unreachable
+                                default: return Theme.textMuted
                                 }
-                                supportedSitesModel.setProperty(idx, "status", 2);
-                                var xhr = new XMLHttpRequest();
-                                var finished = false;
-                                xhr.onreadystatechange = function() {
-                                    if (xhr.readyState === XMLHttpRequest.DONE && !finished) {
-                                        finished = true;
-                                        var ok = (xhr.status > 0 && xhr.status < 500);
-                                        supportedSitesModel.setProperty(idx, "status", ok ? 1 : 0);
-                                        if (platformsSection.pendingTests > 0) {
-                                            platformsSection.pendingTests--;
-                                            if (platformsSection.pendingTests === 0) {
-                                                platformsSection.testingAll = false;
-                                            }
-                                        }
-                                    }
-                                };
-                                xhr.open("HEAD", item.url, true);
-                                xhr.send();
                             }
 
-                            function testAllSites() {
-                                if (testingAll) return;
-                                testingAll = true;
-                                pendingTests = supportedSitesModel.count;
-                                for (var i = 0; i < supportedSitesModel.count; i++) {
-                                    testSiteAt(i);
+                            function statusText(status) {
+                                var tr = I18n.language === "tr"
+                                switch (status) {
+                                case 1: return tr ? "Test ediliyor" : "Testing"
+                                case 2: return tr ? "Video bulundu" : "Stream found"
+                                case 3: return tr ? "Site açık, video çözülemedi" : "Site is up, video not resolved"
+                                case 4: return tr ? "Uygulama siteye ulaşamadı (ağ engeli varsa WARP'ı deneyin)" : "App could not reach the site (try WARP if your network blocks it)"
+                                default: return tr ? "Test edilmedi" : "Not tested"
                                 }
                             }
 
@@ -966,7 +913,7 @@ Item {
                                             Text {
                                                 id: countLbl
                                                 anchors.centerIn: parent
-                                                text: supportedSitesModel.count.toString()
+                                                text: siteTester.count.toString()
                                                 color: Theme.textMuted
                                                 font.pixelSize: 10
                                                 font.family: Theme.fontFamily
@@ -984,7 +931,7 @@ Item {
                                         color: testSitesMa.containsMouse ? "#22ffffff" : Theme.bgElevated
                                         border.color: testSitesMa.containsMouse ? Theme.borderBright : Theme.borderDim
                                         border.width: 1
-                                        opacity: platformsSection.testingAll ? 0.65 : 1.0
+                                        opacity: siteTester.testing ? 0.65 : 1.0
 
                                         Behavior on color { ColorAnimation { duration: 150 } }
                                         Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -992,8 +939,8 @@ Item {
                                         Text {
                                             id: testBtnText
                                             anchors.centerIn: parent
-                                            text: platformsSection.testingAll
-                                                  ? (I18n.language === "tr" ? "Test ediliyor..." : "Testing...")
+                                            text: siteTester.testing
+                                                  ? ((I18n.language === "tr" ? "Test ediliyor " : "Testing ") + siteTester.completed + "/" + siteTester.count)
                                                   : (I18n.language === "tr" ? "Tümünü Test Et" : "Test All")
                                             color: testSitesMa.containsMouse ? Theme.textPrimary : Theme.textSecondary
                                             font.pixelSize: 11
@@ -1006,7 +953,7 @@ Item {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: platformsSection.testAllSites()
+                                            onClicked: siteTester.testAll()
                                         }
                                     }
                                 }
@@ -1018,7 +965,7 @@ Item {
                                     rowSpacing: 6
 
                                     Repeater {
-                                        model: supportedSitesModel
+                                        model: siteTester
                                         delegate: Rectangle {
                                             width: Math.floor((platformsCol.width - 16) / 3)
                                             height: 30
@@ -1062,7 +1009,7 @@ Item {
                                                 anchors.right: parent.right
                                                 anchors.rightMargin: 10
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                color: model.status === 1 ? "#10b981" : (model.status === 2 ? "#f59e0b" : Theme.error)
+                                                color: platformsSection.statusColor(model.status)
 
                                                 Behavior on color { ColorAnimation { duration: 180 } }
                                             }
@@ -1073,9 +1020,58 @@ Item {
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: Qt.openUrlExternally(model.url)
+
+                                                readonly property string info: model.name + ": " + platformsSection.statusText(model.status)
+                                                                               + (model.status >= 3 && model.detail ? " (" + model.detail + ")" : "")
+                                                onContainsMouseChanged: platformsSection.hoveredInfo = containsMouse ? info : ""
                                             }
                                         }
                                     }
+                                }
+
+                                Row {
+                                    visible: platformsSection.hoveredInfo === ""
+                                    height: 14
+                                    spacing: 14
+
+                                    Repeater {
+                                        model: [
+                                            { status: 2, tr: "Video bulundu", en: "Stream found" },
+                                            { status: 3, tr: "Site açık, video çözülemedi", en: "Site up, not resolved" },
+                                            { status: 4, tr: "Ulaşılamıyor", en: "Unreachable" },
+                                            { status: 0, tr: "Test edilmedi", en: "Not tested" }
+                                        ]
+                                        delegate: Row {
+                                            spacing: 5
+                                            Rectangle {
+                                                width: 7
+                                                height: 7
+                                                radius: 3.5
+                                                color: platformsSection.statusColor(modelData.status)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                            }
+                                            Text {
+                                                text: I18n.language === "tr" ? modelData.tr : modelData.en
+                                                color: Theme.textMuted
+                                                font.pixelSize: 10
+                                                font.family: Theme.fontFamily
+                                                anchors.verticalCenter: parent.verticalCenter
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: platformsSection.hoveredInfo !== ""
+                                    width: parent.width
+                                    height: 14
+                                    text: platformsSection.hoveredInfo
+                                    textFormat: Text.PlainText
+                                    color: Theme.textMuted
+                                    font.pixelSize: 10
+                                    font.family: Theme.fontFamily
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
                                 }
                             }
                         }

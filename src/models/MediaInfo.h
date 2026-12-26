@@ -67,6 +67,10 @@ public:
     bool isAudioOnly() const { return m_isAudioOnly; }
     void setIsAudioOnly(bool audioOnly);
 
+    // True only when yt-dlp itself extracted formats (not set for title-only fallbacks)
+    bool resolvedByYtDlp() const { return m_resolvedByYtDlp; }
+    void setResolvedByYtDlp(bool resolved) { m_resolvedByYtDlp = resolved; }
+
     int maxHeight() const { return m_maxHeight; }
     void setMaxHeight(int h);
 
@@ -108,6 +112,7 @@ private:
     QString m_thumbnailUrl;
     bool m_isDirectFile = false;
     bool m_isAudioOnly = false;
+    bool m_resolvedByYtDlp = false;
     int m_maxHeight = 1080;
     QList<int> m_availableHeights;
     QList<MediaStreamOption> m_streamOptions;

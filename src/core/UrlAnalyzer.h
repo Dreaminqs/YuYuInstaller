@@ -42,6 +42,9 @@ private slots:
     void onSearchFallbackFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 private:
+    void failAnalysis(const QString &message);
+    void abortCurrentReply();
+    void killYtDlpProcess();
     void startSpotifyResolve(const QUrl &url);
     void startSoundCloudDrmFallback(const QUrl &url);
     void startSearchFallback(const QString &searchQuery, const QString &displayTitle, const QString &displayAuthor, const QString &displayThumb, const QString &sourceName, int targetDurationSec = 0);
@@ -62,6 +65,10 @@ private:
     void startTurkanimeResolve(const QUrl &url);
     void fetchTurkanimeVideoPage(const QUrl &videoUrl, const QString &fallbackAnimeTitle = QString(), const QString &fallbackPoster = QString());
     void resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUrl &videoPageUrl, const QString &formattedTitle, const QString &poster);
+    void startTranimeizleResolve(const QUrl &url);
+    void fetchTranimeizleEpisode(const QUrl &episodeUrl);
+    void resolveNextTranimeizleSource();
+    void failTranimeizle(const QString &message);
     void startTauVideoResolve(const QString &tauId, const QString &animeTitle, int season, int episode, const QString &epName, const QString &poster, const QStringList &fallbackEmbeds = {}, const QVariantList &episodeList = {});
     void startWebPageScrape(const QUrl &url);
     void fetchIframeContent(const QUrl &iframeUrl, const QString &title, const QString &thumb, const QString &providerName);
@@ -81,6 +88,7 @@ private:
     bool m_isAnalyzing = false;
     bool m_ytDlpRetried = false;
     bool m_oembedRetried = false;
+    bool m_hostUnreachable = false; // last request got no HTTP response at all
     MediaInfo *m_currentInfo = nullptr;
     QNetworkAccessManager m_netManager;
     QNetworkReply *m_currentReply = nullptr;
@@ -105,5 +113,6 @@ private:
     QString m_overrideThumb;
     QStringList m_turkanimeFallbackEmbeds;
     QUrl m_turkanimeVideoPageUrl;
+    QStringList m_tranimeizleVideoIds; // sources still to try, best first
     QVariantList m_pendingEpisodes;
 };

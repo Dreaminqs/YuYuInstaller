@@ -15,6 +15,7 @@
 #include <QDateTime>
 #include <QRandomGenerator>
 #include <QSet>
+#include <QSettings>
 #include <QStringDecoder>
 #include <algorithm>
 #include <QDebug>
@@ -57,17 +58,54 @@ static QString getLanguageDisplayName(const QString &code, const QString &sugges
 UrlAnalyzer::UrlAnalyzer(QObject *parent)
     : QObject(parent)
 {
+    // Without this a blocked host (e.g. on Eduroam) leaves the analysis spinning forever
+    m_netManager.setTransferTimeout(8000);
+
+    // The manager's finished() fires before each reply's own handler, so failAnalysis() sees the latest state
+    connect(&m_netManager, &QNetworkAccessManager::finished, this, [this](QNetworkReply *reply) {
+        m_hostUnreachable = reply->error() != QNetworkReply::NoError
+                            && !reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid();
+    });
+}
+
+void UrlAnalyzer::failAnalysis(const QString &message) {
+    if (!m_hostUnreachable) {
+        emit analysisError(message);
+        return;
+    }
+    const bool turkish = QSettings("YuYuDev", "YuYuInstaller").value("appLanguage", "en").toString() == "tr";
+    const bool proxyActive = ProxyManager::instance() && !ProxyManager::instance()->proxyUrl().isEmpty();
+    if (proxyActive) {
+        emit analysisError(turkish ? "Siteye ulaşılamadı. Site kapalı olabilir ya da proxy/WARP bağlantısı çalışmıyor."
+                                   : "Could not reach the site. It may be down, or the proxy/WARP connection is not working.");
+    } else {
+        emit analysisError(turkish ? "Siteye ulaşılamadı. Okul/yurt ağındaysanız (Eduroam) Proxy sekmesinden WARP'ı açıp tekrar deneyin."
+                                   : "Could not reach the site. On a school/dorm network (Eduroam), turn on WARP in the Proxy tab and try again.");
+    }
 }
 
 UrlAnalyzer::~UrlAnalyzer() {
-    if (m_currentReply) {
-        m_currentReply->abort();
-        m_currentReply->deleteLater();
-    }
-    if (m_ytDlpProcess) {
-        m_ytDlpProcess->kill();
-        m_ytDlpProcess->deleteLater();
-    }
+    abortCurrentReply();
+    killYtDlpProcess();
+}
+
+void UrlAnalyzer::abortCurrentReply() {
+    if (!m_currentReply) return;
+    // abort() emits finished() synchronously; detach first so our handlers can't re-enter and clear the pointer
+    QNetworkReply *old = m_currentReply;
+    m_currentReply = nullptr;
+    disconnect(old, nullptr, this, nullptr);
+    old->abort();
+    old->deleteLater();
+}
+
+void UrlAnalyzer::killYtDlpProcess() {
+    if (!m_ytDlpProcess) return;
+    QProcess *old = m_ytDlpProcess;
+    m_ytDlpProcess = nullptr;
+    disconnect(old, nullptr, this, nullptr);
+    old->kill();
+    old->deleteLater();
 }
 
 QString UrlAnalyzer::encodeUrlSafely(const QString &raw) {
@@ -124,16 +162,8 @@ QString UrlAnalyzer::cleanUrl(const QString &rawUrl) {
 }
 
 void UrlAnalyzer::clear() {
-    if (m_currentReply) {
-        m_currentReply->abort();
-        m_currentReply->deleteLater();
-        m_currentReply = nullptr;
-    }
-    if (m_ytDlpProcess) {
-        m_ytDlpProcess->kill();
-        m_ytDlpProcess->deleteLater();
-        m_ytDlpProcess = nullptr;
-    }
+    abortCurrentReply();
+    killYtDlpProcess();
     if (m_currentInfo) {
         m_currentInfo->deleteLater();
         m_currentInfo = nullptr;
@@ -153,28 +183,21 @@ void UrlAnalyzer::clear() {
 void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
     QString trimmed = cleanUrl(rawUrl);
     if (trimmed.isEmpty()) {
-        emit analysisError("Please enter a valid media URL.");
+        failAnalysis("Please enter a valid media URL.");
         return;
     }
 
     QUrl url(trimmed);
     if (!url.isValid() || (url.scheme() != "http" && url.scheme() != "https")) {
-        emit analysisError("Invalid URL format. URL must start with 'http://' or 'https://'.");
+        failAnalysis("Invalid URL format. URL must start with 'http://' or 'https://'.");
         return;
     }
 
-    if (m_currentReply) {
-        m_currentReply->abort();
-        m_currentReply->deleteLater();
-        m_currentReply = nullptr;
-    }
+    abortCurrentReply();
 
-    if (m_ytDlpProcess) {
-        m_ytDlpProcess->kill();
-        m_ytDlpProcess->deleteLater();
-        m_ytDlpProcess = nullptr;
-    }
+    killYtDlpProcess();
 
+    m_hostUnreachable = false;
     m_analyzingUrl = trimmed;
     m_pageReferer.clear();
     m_pendingEpisodes.clear();
@@ -183,6 +206,7 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
     m_overrideThumb.clear();
     m_turkanimeFallbackEmbeds.clear();
     m_turkanimeVideoPageUrl.clear();
+    m_tranimeizleVideoIds.clear();
     m_ytDlpRetried = false;
     m_oembedRetried = false;
     m_isAnalyzing = true;
@@ -236,6 +260,11 @@ void UrlAnalyzer::analyzeUrl(const QString &rawUrl) {
 
     if (lower.contains("turkanime.to") || lower.contains("turkanimetv.")) {
         startTurkanimeResolve(url);
+        return;
+    }
+
+    if (url.host().contains("tranimeizle.", Qt::CaseInsensitive)) {
+        startTranimeizleResolve(url);
         return;
     }
 
@@ -405,7 +434,7 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
         reply->deleteLater();
 
         if (statusCode != 200 || data.isEmpty()) {
-            emit analysisError(QString("Diziwatch sayfasi acilamadi (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("Diziwatch sayfasi acilamadi (HTTP %1).").arg(statusCode));
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -542,7 +571,7 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
                 return;
             }
 
-            emit analysisError("Diziwatch video parametreleri okunamadi.");
+            failAnalysis("Diziwatch video parametreleri okunamadi.");
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -557,7 +586,7 @@ void UrlAnalyzer::startDiziwatchResolve(const QUrl &url) {
 
         QString decryptedUrl = decryptDiziwatch(k, saltHex, ivHex, ciphertext);
         if (decryptedUrl.isEmpty()) {
-            emit analysisError("Diziwatch video akisi cozulemedi.");
+            failAnalysis("Diziwatch video akisi cozulemedi.");
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -597,7 +626,7 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
         reply->deleteLater();
 
         if (statusCode != 200 || data.isEmpty()) {
-            emit analysisError(QString("Video oynatici yuklenemedi (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("Video oynatici yuklenemedi (HTTP %1).").arg(statusCode));
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -613,7 +642,7 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
             if (npDoc.isObject()) {
                 QJsonObject npObj = npDoc.object();
                 if (html.contains("NP_GATE") && npObj.value("gate").isObject()) {
-                    emit analysisError("Bu Diziwatch bölümü anti-bot / proof-of-work koruması (NP_GATE) kullandığı için otomatik indirilemiyor. Farklı bir anime veya klasik oynatıcılı bölüm deneyin.");
+                    failAnalysis("Bu Diziwatch bölümü anti-bot / proof-of-work koruması (NP_GATE) kullandığı için otomatik indirilemiyor. Farklı bir anime veya klasik oynatıcılı bölüm deneyin.");
                     m_isAnalyzing = false;
                     emit analyzingChanged();
                     return;
@@ -686,7 +715,7 @@ void UrlAnalyzer::startPichiveResolve(const QUrl &iframeUrl, const QString &titl
             return;
         }
 
-        emit analysisError("Video akisi (Pichive oynatici) cozulemedi.");
+        failAnalysis("Video akisi (Pichive oynatici) cozulemedi.");
         m_isAnalyzing = false;
         emit analyzingChanged();
     });
@@ -713,7 +742,7 @@ void UrlAnalyzer::fetchPichiveSource(const QString &sourceUrl, const QString &if
         reply->deleteLater();
 
         if (statusCode != 200 || data.isEmpty()) {
-            emit analysisError(QString("Video akis listesi alinamadi (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("Video akis listesi alinamadi (HTTP %1).").arg(statusCode));
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -721,7 +750,7 @@ void UrlAnalyzer::fetchPichiveSource(const QString &sourceUrl, const QString &if
 
         QJsonDocument doc = QJsonDocument::fromJson(data);
         if (!doc.isObject()) {
-            emit analysisError("Gecersiz video kaynagi.");
+            failAnalysis("Gecersiz video kaynagi.");
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -730,7 +759,7 @@ void UrlAnalyzer::fetchPichiveSource(const QString &sourceUrl, const QString &if
         QJsonObject root = doc.object();
         QJsonArray playlist = root.value("playlist").toArray();
         if (playlist.isEmpty()) {
-            emit analysisError("Bu video icin oynatma kaynagi bulunamadi.");
+            failAnalysis("Bu video icin oynatma kaynagi bulunamadi.");
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -739,7 +768,7 @@ void UrlAnalyzer::fetchPichiveSource(const QString &sourceUrl, const QString &if
         QJsonObject firstItem = playlist.first().toObject();
         QJsonArray sources = firstItem.value("sources").toArray();
         if (sources.isEmpty()) {
-            emit analysisError("Video akisi bulunamadi.");
+            failAnalysis("Video akisi bulunamadi.");
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -748,7 +777,7 @@ void UrlAnalyzer::fetchPichiveSource(const QString &sourceUrl, const QString &if
         QJsonObject firstSource = sources.first().toObject();
         QString streamFile = firstSource.value("file").toString();
         if (streamFile.isEmpty()) {
-            emit analysisError("Video dosyasi gecersiz.");
+            failAnalysis("Video dosyasi gecersiz.");
             m_isAnalyzing = false;
             emit analyzingChanged();
             return;
@@ -990,7 +1019,7 @@ void UrlAnalyzer::startSonanimeResolve(const QUrl &url) {
 
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError(QString("SonAnime: %1 için video akışı bulunamadı.").arg(animeSlug));
+        failAnalysis(QString("SonAnime: %1 için video akışı bulunamadı.").arg(animeSlug));
     });
 }
 
@@ -1018,7 +1047,7 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
     if (slug.isEmpty()) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("Geçersiz OpenAnime bağlantısı.");
+        failAnalysis("Geçersiz OpenAnime bağlantısı.");
         return;
     }
 
@@ -1257,7 +1286,7 @@ void UrlAnalyzer::startOpenaniResolve(const QUrl &url) {
 
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError(QString("OpenAnime: %1 (Sezon %2, Bölüm %3) için video akışı bulunamadı.").arg(slug).arg(targetSeason).arg(targetEp));
+        failAnalysis(QString("OpenAnime: %1 (Sezon %2, Bölüm %3) için video akışı bulunamadı.").arg(slug).arg(targetSeason).arg(targetEp));
     });
 }
 
@@ -1752,9 +1781,9 @@ void UrlAnalyzer::startAnimecixResolve(const QUrl &url) {
                             m_isAnalyzing = false;
                             emit analyzingChanged();
                             if (vStatus == 0 || fvStatus == 0) {
-                                emit analysisError("Animecix: Bağlantı kurulamadı (Eduroam veya güvenlik duvarı engeli). Lütfen Cloudflare WARP açmayı deneyin.");
+                                failAnalysis("Animecix: Bağlantı kurulamadı (Eduroam veya güvenlik duvarı engeli). Lütfen Cloudflare WARP açmayı deneyin.");
                             } else {
-                                emit analysisError(QString("Animecix: %1. Sezon %2. Bölüm akışı bulunamadı (Eduroam ağında iseniz Cloudflare WARP açmayı deneyin).").arg(targetSeason).arg(targetEp));
+                                failAnalysis(QString("Animecix: %1. Sezon %2. Bölüm akışı bulunamadı (Eduroam ağında iseniz Cloudflare WARP açmayı deneyin).").arg(targetSeason).arg(targetEp));
                             }
                         }
                     });
@@ -1902,7 +1931,7 @@ void UrlAnalyzer::startTauVideoResolve(const QString &tauId, const QString &anim
 
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("Animecix: Video sunucusuna ulaşılamadı (Eduroam / ağ engeli tespit edildi). Lütfen Cloudflare WARP açarak tekrar deneyin.");
+        failAnalysis("Animecix: Video sunucusuna ulaşılamadı (Eduroam / ağ engeli tespit edildi). Lütfen Cloudflare WARP açarak tekrar deneyin.");
     });
 }
 
@@ -1986,7 +2015,7 @@ void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
     if (!mAnime.hasMatch()) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("AniArşiv: Lütfen bir anime veya bölüm sayfası bağlantısı girin (örn. aniarsiv.com/#/anime/...).");
+        failAnalysis("AniArşiv: Lütfen bir anime veya bölüm sayfası bağlantısı girin (örn. aniarsiv.com/#/anime/...).");
         return;
     }
 
@@ -2014,7 +2043,7 @@ void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
         if (statusCode != 200 || data.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError(QString("AniArşiv: Anime bilgileri alınamadı (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("AniArşiv: Anime bilgileri alınamadı (HTTP %1).").arg(statusCode));
             return;
         }
 
@@ -2022,7 +2051,7 @@ void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
         if (!doc.isObject()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("AniArşiv: Geçersiz yanıt alındı.");
+            failAnalysis("AniArşiv: Geçersiz yanıt alındı.");
             return;
         }
 
@@ -2030,7 +2059,7 @@ void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
         if (rootObj.value("is_dmca_blocked").toBool(false)) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("AniArşiv: Bu içerik telif hakkı (DMCA) bildirimi nedeniyle yayından kaldırılmıştır.");
+            failAnalysis("AniArşiv: Bu içerik telif hakkı (DMCA) bildirimi nedeniyle yayından kaldırılmıştır.");
             return;
         }
 
@@ -2051,7 +2080,7 @@ void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
         if (bolumler.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("AniArşiv: Bu anime için bölüm kaydı bulunamadı.");
+            failAnalysis("AniArşiv: Bu anime için bölüm kaydı bulunamadı.");
             return;
         }
 
@@ -2060,7 +2089,7 @@ void UrlAnalyzer::startAniarsivResolve(const QUrl &url) {
         if (firstEpSlug.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("AniArşiv: Bölüm bağlantısı okunamadı.");
+            failAnalysis("AniArşiv: Bölüm bağlantısı okunamadı.");
             return;
         }
 
@@ -2092,7 +2121,7 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
         if (statusCode != 200 || data.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError(QString("AniArşiv: Bölüm bilgileri alınamadı (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("AniArşiv: Bölüm bilgileri alınamadı (HTTP %1).").arg(statusCode));
             return;
         }
 
@@ -2100,7 +2129,7 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
         if (!doc.isObject()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("AniArşiv: Bölüm verisi okunamadı.");
+            failAnalysis("AniArşiv: Bölüm verisi okunamadı.");
             return;
         }
 
@@ -2111,7 +2140,7 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
         if (rootObj.value("is_dmca_blocked").toBool(false) || animeObj.value("is_dmca_blocked").toBool(false)) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("AniArşiv: Bu bölüm telif hakkı (DMCA) bildirimi nedeniyle yayından kaldırılmıştır.");
+            failAnalysis("AniArşiv: Bu bölüm telif hakkı (DMCA) bildirimi nedeniyle yayından kaldırılmıştır.");
             return;
         }
 
@@ -2257,7 +2286,7 @@ void UrlAnalyzer::fetchAniarsivEpisode(const QString &episodeSlug, const QString
 
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("AniArşiv: Bu bölüm için indirilebilir video kaynağı bulunamadı.");
+        failAnalysis("AniArşiv: Bu bölüm için indirilebilir video kaynağı bulunamadı.");
     });
 }
 
@@ -2455,7 +2484,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
         if (detailSlug.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("HiAnime: Geçersiz anime bağlantısı.");
+            failAnalysis("HiAnime: Geçersiz anime bağlantısı.");
             return;
         }
 
@@ -2477,7 +2506,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
             if (statusCode != 200 || data.isEmpty()) {
                 m_isAnalyzing = false;
                 emit analyzingChanged();
-                emit analysisError(QString("HiAnime: Bölüm listesi alınamadı (HTTP %1).").arg(statusCode));
+                failAnalysis(QString("HiAnime: Bölüm listesi alınamadı (HTTP %1).").arg(statusCode));
                 return;
             }
 
@@ -2523,7 +2552,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
             if (watchUrl.isEmpty()) {
                 m_isAnalyzing = false;
                 emit analyzingChanged();
-                emit analysisError("HiAnime: Bu anime için izleme sayfası bulunamadı. Lütfen doğrudan bölüm (/watch/...) bağlantısını deneyin.");
+                failAnalysis("HiAnime: Bu anime için izleme sayfası bulunamadı. Lütfen doğrudan bölüm (/watch/...) bağlantısını deneyin.");
                 return;
             }
 
@@ -2537,7 +2566,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
     if (!mWatch.hasMatch()) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("HiAnime: Lütfen bir anime (/details/...) veya bölüm (/watch/...) bağlantısı girin.");
+        failAnalysis("HiAnime: Lütfen bir anime (/details/...) veya bölüm (/watch/...) bağlantısı girin.");
         return;
     }
 
@@ -2560,7 +2589,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
         if (statusCode != 200 || html.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError(QString("HiAnime: Bölüm sayfası yüklenemedi (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("HiAnime: Bölüm sayfası yüklenemedi (HTTP %1).").arg(statusCode));
             return;
         }
 
@@ -2571,7 +2600,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
         if (epObj.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("HiAnime: Bölüm akış verisi bulunamadı.");
+            failAnalysis("HiAnime: Bölüm akış verisi bulunamadı.");
             return;
         }
 
@@ -2628,7 +2657,7 @@ void UrlAnalyzer::startHianimesResolve(const QUrl &url) {
         if (allCandidates.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("HiAnime: Bu bölüm için aktif video sunucusu bulunamadı.");
+            failAnalysis("HiAnime: Bu bölüm için aktif video sunucusu bulunamadı.");
             return;
         }
 
@@ -2714,7 +2743,7 @@ void UrlAnalyzer::resolveZokoAnimeStream(const QString &zokoUrl, const QString &
 
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError(QString("HiAnime: Video akışı çözümlenemedi (HTTP %1).").arg(statusCode));
+        failAnalysis(QString("HiAnime: Video akışı çözümlenemedi (HTTP %1).").arg(statusCode));
     });
 }
 
@@ -2731,7 +2760,7 @@ void UrlAnalyzer::startTurkanimeResolve(const QUrl &url) {
     if (!urlStr.contains("/anime/", Qt::CaseInsensitive) || urlStr.contains("/anime/sezon/", Qt::CaseInsensitive)) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("TürkAnime TV: Lütfen bir anime (/anime/...) veya bölüm (/video/...) bağlantısı girin.");
+        failAnalysis("TürkAnime TV: Lütfen bir anime (/anime/...) veya bölüm (/video/...) bağlantısı girin.");
         return;
     }
 
@@ -2754,7 +2783,7 @@ void UrlAnalyzer::startTurkanimeResolve(const QUrl &url) {
         if (statusCode != 200 || html.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError(QString("TürkAnime TV: Anime sayfası yüklenemedi (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("TürkAnime TV: Anime sayfası yüklenemedi (HTTP %1).").arg(statusCode));
             return;
         }
 
@@ -2801,7 +2830,7 @@ void UrlAnalyzer::startTurkanimeResolve(const QUrl &url) {
         if (firstVideoUrl.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("TürkAnime TV: Bu anime için henüz bölüm eklenmemiş.");
+            failAnalysis("TürkAnime TV: Bu anime için henüz bölüm eklenmemiş.");
             return;
         }
 
@@ -2829,7 +2858,7 @@ void UrlAnalyzer::fetchTurkanimeVideoPage(const QUrl &videoUrl, const QString &f
         if (statusCode != 200 || html.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError(QString("TürkAnime TV: Bölüm sayfası yüklenemedi (HTTP %1).").arg(statusCode));
+            failAnalysis(QString("TürkAnime TV: Bölüm sayfası yüklenemedi (HTTP %1).").arg(statusCode));
             return;
         }
 
@@ -2923,7 +2952,7 @@ void UrlAnalyzer::fetchTurkanimeVideoPage(const QUrl &videoUrl, const QString &f
         if (sortedUrls.isEmpty()) {
             m_isAnalyzing = false;
             emit analyzingChanged();
-            emit analysisError("TürkAnime TV: Bu bölüm için oynatılabilir kaynak bulunamadı.");
+            failAnalysis("TürkAnime TV: Bu bölüm için oynatılabilir kaynak bulunamadı.");
             return;
         }
 
@@ -2935,7 +2964,7 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
     if (embedUrls.isEmpty()) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("TürkAnime TV: Bu bölümdeki video kaynakları çözümlenemedi.");
+        failAnalysis("TürkAnime TV: Bu bölümdeki video kaynakları çözümlenemedi.");
         return;
     }
 
@@ -3135,6 +3164,159 @@ void UrlAnalyzer::resolveTurkanimeEmbeds(const QStringList &embedUrls, const QUr
     });
 }
 
+static QNetworkRequest tranimeizleRequest(const QUrl &url, const QString &referer) {
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    request.setRawHeader("Accept", "text/html,application/json,text/plain,*/*");
+    request.setRawHeader("Referer", referer.toUtf8());
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    return request;
+}
+
+// Lower is better; -1 means yt-dlp cannot use that player (the site's own AitrVip stream is session-locked).
+static int scoreTranimeizleProvider(const QString &provider) {
+    static const QStringList preferred = { "mailru", "gdrive", "ok.ru", "sendvid", "sibnet", "mp4upload", "vidmoly" };
+    return static_cast<int>(preferred.indexOf(provider.toLower()));
+}
+
+void UrlAnalyzer::failTranimeizle(const QString &message) {
+    m_tranimeizleVideoIds.clear();
+    m_isAnalyzing = false;
+    emit analyzingChanged();
+    failAnalysis("TRAnimeİzle: " + message);
+}
+
+void UrlAnalyzer::startTranimeizleResolve(const QUrl &url) {
+    m_pageReferer = url.scheme() + "://" + url.authority() + "/";
+
+    static const QRegularExpression animeRe(R"(^/anime/([^/]+))", QRegularExpression::CaseInsensitiveOption);
+    const auto animeMatch = animeRe.match(url.path());
+    if (!animeMatch.hasMatch()) {
+        fetchTranimeizleEpisode(url);
+        return;
+    }
+
+    // Series page: load the episode list, then resolve the first episode
+    const QUrl listUrl(m_pageReferer + "api/anime/" + animeMatch.captured(1) + "/episodes?limit=3000");
+    QNetworkReply *reply = m_netManager.get(tranimeizleRequest(listUrl, m_pageReferer));
+    m_currentReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QJsonArray items = QJsonDocument::fromJson(reply->readAll()).object().value("items").toArray();
+        reply->deleteLater();
+
+        for (const QJsonValue &value : items) {
+            const QJsonObject item = value.toObject();
+            const QString slug = item.value("slug").toString();
+            if (slug.isEmpty()) continue;
+            QString title = item.value("title").toString().trimmed();
+            if (title.endsWith(" İzle")) title.chop(5);
+
+            QVariantMap episode;
+            episode["season"] = 1;
+            episode["episode"] = item.value("number").toInt(static_cast<int>(m_pendingEpisodes.size()) + 1);
+            episode["label"] = title;
+            episode["title"] = title;
+            episode["url"] = m_pageReferer + slug;
+            episode["isDirect"] = false;
+            m_pendingEpisodes.append(episode);
+        }
+
+        if (m_pendingEpisodes.isEmpty()) {
+            failTranimeizle(QString("Bölüm listesi alınamadı (HTTP %1).").arg(statusCode));
+            return;
+        }
+        fetchTranimeizleEpisode(QUrl(m_pendingEpisodes.first().toMap().value("url").toString()));
+    });
+}
+
+void UrlAnalyzer::fetchTranimeizleEpisode(const QUrl &episodeUrl) {
+    QNetworkReply *reply = m_netManager.get(tranimeizleRequest(episodeUrl, m_pageReferer));
+    m_currentReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QString html = QString::fromUtf8(reply->readAll());
+        reply->deleteLater();
+
+        // Nuxt payload: a flat array in which objects and lists refer to their values by index
+        static const QRegularExpression dataRe(R"(id="__NUXT_DATA__"[^>]*>(.*?)</script>)", QRegularExpression::DotMatchesEverythingOption);
+        const QJsonArray data = QJsonDocument::fromJson(dataRe.match(html).captured(1).toUtf8()).array();
+        QJsonObject episode;
+        for (const QJsonValue &value : data) {
+            const QJsonValue index = value.toObject().value("episode-watch");
+            if (index.isDouble()) {
+                episode = data.at(index.toInt()).toObject();
+                break;
+            }
+        }
+        if (episode.isEmpty()) {
+            failTranimeizle(QString("Bölüm sayfası okunamadı (HTTP %1).").arg(statusCode));
+            return;
+        }
+        auto field = [&data](const QJsonObject &object, const QString &key) {
+            return data.at(object.value(key).toInt(-1));
+        };
+
+        m_overrideTitle = field(episode, "title").toString().trimmed();
+        if (m_overrideTitle.endsWith(" İzle")) m_overrideTitle.chop(5);
+        m_overrideAuthor = "TRAnimeİzle";
+        const QString thumb = field(episode, "thumbnailUrl").toString();
+        m_overrideThumb = thumb.startsWith('/') ? m_pageReferer + thumb.mid(1) : thumb;
+
+        QList<QPair<int, QString>> sources;
+        const QJsonArray videos = field(episode, "videos").toArray();
+        for (const QJsonValue &index : videos) {
+            const QJsonObject video = data.at(index.toInt(-1)).toObject();
+            const int score = scoreTranimeizleProvider(field(video, "providerName").toString());
+            const QString id = field(video, "id").toString();
+            if (score >= 0 && !id.isEmpty()) sources.append({score, id});
+        }
+        std::stable_sort(sources.begin(), sources.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+
+        m_tranimeizleVideoIds.clear();
+        for (const auto &source : sources) {
+            m_tranimeizleVideoIds.append(source.second);
+        }
+        m_tranimeizleVideoIds = m_tranimeizleVideoIds.mid(0, 5); // the site throttles clients that ask for many links
+        if (m_tranimeizleVideoIds.isEmpty()) {
+            failTranimeizle("Bu bölümde desteklenen bir oynatıcı yok.");
+            return;
+        }
+        resolveNextTranimeizleSource();
+    });
+}
+
+void UrlAnalyzer::resolveNextTranimeizleSource() {
+    const QUrl watchUrl(m_pageReferer + "api/watch/" + m_tranimeizleVideoIds.takeFirst());
+    QNetworkReply *reply = m_netManager.get(tranimeizleRequest(watchUrl, m_pageReferer));
+    m_currentReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        if (m_currentReply == reply) m_currentReply = nullptr;
+        const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        QString embedUrl = QString::fromUtf8(reply->readAll()).trimmed();
+        reply->deleteLater();
+
+        // Real answers are a bare link. Anything else means the site is refusing us, so stop instead of retrying.
+        if (statusCode != 200 || !embedUrl.startsWith("http")) {
+            failTranimeizle(QString("Site video adresini vermedi (HTTP %1). Çok sık istek atılınca geçici olarak kısıtlıyor, bir süre sonra tekrar deneyin.").arg(statusCode));
+            return;
+        }
+
+        // Some players are wrapped as https://<wrapper>/embed2/?id=<real embed link>
+        static const QRegularExpression wrapperRe(R"([?&]id=(https?://.+)$)");
+        const auto wrapped = wrapperRe.match(embedUrl);
+        if (wrapped.hasMatch()) embedUrl = wrapped.captured(1);
+        static const QRegularExpression vidmolyRe(R"(vidmoly\.\w+/(?:w/|embed-)?(\w+))");
+        const auto vidmoly = vidmolyRe.match(embedUrl);
+        if (vidmoly.hasMatch()) embedUrl = "https://vidmoly.me/embed-" + vidmoly.captured(1) + ".html";
+
+        m_ytDlpRetried = false;
+        startYtDlpProbe(embedUrl); // on failure onYtDlpFinished() moves on to the next source
+    });
+}
+
 void UrlAnalyzer::startYouTubeOembedProbe(const QUrl &url) {
     QString encodedUrl = QUrl::toPercentEncoding(url.toString());
     QString oembedUrlStr = "https://www.youtube.com/oembed?url=" + encodedUrl + "&format=json";
@@ -3189,7 +3371,7 @@ void UrlAnalyzer::onOembedFinished() {
 
     m_isAnalyzing = false;
     emit analyzingChanged();
-    emit analysisError("YouTube video bilgisi alınamadı. (Okul/yurt ağı engeli varsa WARP açmayı deneyin.)");
+    failAnalysis("YouTube video bilgisi alınamadı. (Okul/yurt ağı engeli varsa WARP açmayı deneyin.)");
 }
 
 void UrlAnalyzer::startWebPageScrape(const QUrl &url) {
@@ -4036,6 +4218,7 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
             m_currentInfo->setIsDirectFile(false);
             m_currentInfo->setMaxHeight(maxHeight);
             m_currentInfo->setAvailableHeights(detectedHeights);
+            m_currentInfo->setResolvedByYtDlp(true);
             m_currentInfo->setReferer(!m_pageReferer.isEmpty() ? m_pageReferer : m_analyzingUrl);
 
             populateWebStreamOptions(m_currentInfo);
@@ -4064,6 +4247,13 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
         m_isAnalyzing = true;
         emit analyzingChanged();
         resolveTurkanimeEmbeds(nextList, m_turkanimeVideoPageUrl, m_overrideTitle, m_overrideThumb);
+        return;
+    }
+
+    if (!m_tranimeizleVideoIds.isEmpty()) {
+        m_isAnalyzing = true;
+        emit analyzingChanged();
+        resolveNextTranimeizleSource();
         return;
     }
 
@@ -4099,7 +4289,7 @@ void UrlAnalyzer::onYtDlpFinished(int exitCode, QProcess::ExitStatus exitStatus)
         }
         cleanErr = "Bu medya (DRM) dijital telif koruması ile şifrelenmiştir ve doğrudan indirilemez. (Aynı parçayı YouTube veya serbest kaynaklardan aratıp indirebilirsiniz.)";
     }
-    emit analysisError(cleanErr);
+    failAnalysis(cleanErr);
 }
 
 void UrlAnalyzer::startDirectProbe(const QUrl &url) {
@@ -4125,7 +4315,8 @@ void UrlAnalyzer::onHeadFinished() {
 
     if (m_currentReply->error() != QNetworkReply::NoError) {
         int httpCode = m_currentReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (httpCode == 403 || httpCode == 405 || httpCode == 400 || httpCode == 0) {
+        const bool wasHead = m_currentReply->operation() == QNetworkAccessManager::HeadOperation;
+        if (wasHead && (httpCode == 403 || httpCode == 405 || httpCode == 400 || httpCode == 0)) {
             QUrl targetUrl = m_currentReply->url();
             m_currentReply->deleteLater();
             m_currentReply = nullptr;
@@ -4149,7 +4340,7 @@ void UrlAnalyzer::onHeadFinished() {
         }
 
         QString pathLower = m_analyzingUrl.toLower();
-        if (pathLower.contains(".mp4") || pathLower.contains(".m3u8") || pathLower.contains(".mp3") || pathLower.contains(".webm")) {
+        if (!m_hostUnreachable && (pathLower.contains(".mp4") || pathLower.contains(".m3u8") || pathLower.contains(".mp3") || pathLower.contains(".webm"))) {
             QString detectedName = extractFileName(QUrl(m_analyzingUrl), "");
             m_currentReply->deleteLater();
             m_currentReply = nullptr;
@@ -4160,7 +4351,7 @@ void UrlAnalyzer::onHeadFinished() {
         QString errStr = m_currentReply->errorString();
         m_currentReply->deleteLater();
         m_currentReply = nullptr;
-        emit analysisError(QString("Media analysis failed: ") + errStr);
+        failAnalysis(QString("Media analysis failed: ") + errStr);
         return;
     }
 
@@ -4388,7 +4579,7 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
     reply->deleteLater();
 
     if (reply->error() != QNetworkReply::NoError) {
-        emit analysisError("Spotify link could not be resolved or is private. Please check the URL.");
+        failAnalysis("Spotify link could not be resolved or is private. Please check the URL.");
         m_isAnalyzing = false;
         emit analyzingChanged();
         return;
@@ -4536,7 +4727,7 @@ void UrlAnalyzer::onSpotifyOembedFinished() {
     }
 
     if (m_spotifyTitle.isEmpty()) {
-        emit analysisError("Spotify track info could not be read. Please enter a direct YouTube or media link.");
+        failAnalysis("Spotify track info could not be read. Please enter a direct YouTube or media link.");
         m_isAnalyzing = false;
         emit analyzingChanged();
         return;
@@ -4574,7 +4765,7 @@ void UrlAnalyzer::startSearchFallback(const QString &searchQuery, const QString 
 
     QString ytDlpExe = FFmpegProcessor::findYtDlpExecutable();
     if (ytDlpExe.isEmpty()) {
-        emit analysisError("yt-dlp video motoru bulunamadı.");
+        failAnalysis("yt-dlp video motoru bulunamadı.");
         m_isAnalyzing = false;
         emit analyzingChanged();
         return;
@@ -4714,15 +4905,11 @@ void UrlAnalyzer::onSearchFallbackFinished(int exitCode, QProcess::ExitStatus ex
     }
 
     m_searchScFallback = false;
-    emit analysisError(QString("%1 parçası (%2) DRM ile şifrelenmiş ve alternatif serbest akış bulunamadı.").arg(m_searchSource, m_searchTitle));
+    failAnalysis(QString("%1 parçası (%2) DRM ile şifrelenmiş ve alternatif serbest akış bulunamadı.").arg(m_searchSource, m_searchTitle));
 }
 
 void UrlAnalyzer::startSoundCloudDrmFallback(const QUrl &url) {
-    if (m_currentReply) {
-        m_currentReply->abort();
-        m_currentReply->deleteLater();
-        m_currentReply = nullptr;
-    }
+    abortCurrentReply();
     m_isAnalyzing = true;
     emit analyzingChanged();
 
@@ -4747,7 +4934,7 @@ void UrlAnalyzer::onSoundCloudDrmFinished() {
     if (reply->error() != QNetworkReply::NoError) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("SoundCloud DRM koruması: Parça yayıncı tarafından şifrelenmiştir ve doğrudan indirilemiyor.");
+        failAnalysis("SoundCloud DRM koruması: Parça yayıncı tarafından şifrelenmiştir ve doğrudan indirilemiyor.");
         return;
     }
 
@@ -4793,7 +4980,7 @@ void UrlAnalyzer::onSoundCloudDrmFinished() {
     if (title.isEmpty()) {
         m_isAnalyzing = false;
         emit analyzingChanged();
-        emit analysisError("SoundCloud DRM koruması: Parça şifreli olduğu için doğrudan indirilemez.");
+        failAnalysis("SoundCloud DRM koruması: Parça şifreli olduğu için doğrudan indirilemez.");
         return;
     }
 
