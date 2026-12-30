@@ -13,7 +13,7 @@ YuYuInstaller, modern ve yüksek performanslı bir Windows medya indirme ve dön
 
 ## Özellikler
 
-- **Çoklu Platform (27+ Site):** YouTube, Instagram, TikTok, X/Twitter, Facebook, Reddit, Twitch, Spotify, SoundCloud, Bandcamp, AnimeciX, TürkAnime TV, HiAnimes, AniArşiv, SonAnime ve daha fazlası.
+- **Çoklu Platform (28+ Site):** YouTube, Instagram, TikTok, X/Twitter, Facebook, Reddit, Twitch, Spotify, SoundCloud, Bandcamp, AnimeciX, TürkAnime TV, TRAnimeİzle, HiAnimes, AniArşiv, SonAnime ve daha fazlası.
 - **Spotify Çalma Listesi & Albüm İndirme:** Spotify şarkı, çalma listesi veya albüm linklerini yapıştırıp tüm parçaları tek tek veya toplu halde 320 kbps MP3 / M4A olarak indirin; çoklu sanatçı sadeleştirme, süre eşleştirme ve otomatik SoundCloud yedeği ile telifli/kaldırılmış parçaları bile bulun.
 - **Yüksek Kalite Video & Ses:** 4K UHD, 2K QHD ve 1080p FHD video seçenekleri; indirmeden önce dosya adını düzenleyebilme ve FFmpeg ile 320 kbps MP3 ses ayıklama.
 - **Akıllı Kuyruk & Otomatik Yeniden Bağlanma:** Maksimum 3 eşzamanlı indirme (RAM dostu) veya sıralı indirme modu, hız sınırı (MB/s), DNS/ağ kesintisinde otomatik yeniden bağlanma ve başarısız indirme koruması.
@@ -52,7 +52,7 @@ YuYuInstaller is a high-performance Windows media downloader and audio converter
 > **Auto-Update:** Once installed, updates can be installed with 1-click directly from the **Updates** tab.
 
 ### Features
-- **Multi-Platform (27+ Sites):** YouTube, Instagram, TikTok, X/Twitter, Facebook, Reddit, Twitch, Spotify, SoundCloud, Bandcamp, AnimeciX, TürkAnime TV, HiAnimes, AniArşiv, SonAnime, and more.
+- **Multi-Platform (28+ Sites):** YouTube, Instagram, TikTok, X/Twitter, Facebook, Reddit, Twitch, Spotify, SoundCloud, Bandcamp, AnimeciX, TürkAnime TV, TRAnimeİzle, HiAnimes, AniArşiv, SonAnime, and more.
 - **Spotify Playlist & Album Batch Download:** Paste any Spotify track, playlist, or album URL to select individual tracks or batch-download the entire list as 320 kbps MP3 / M4A, complete with official studio audio scoring and automatic SoundCloud fallback.
 - **High Resolution Video & Audio:** Up to 4K UHD, 2K QHD, and 1080p FHD video, editable filenames before download, and FFmpeg-powered 320 kbps MP3 extraction.
 - **Smart Queue & Auto-Reconnect:** RAM-safe 3-way parallel or sequential download modes, MB/s speed limits, automatic DNS/network reconnect without losing progress, and failed-item preservation.

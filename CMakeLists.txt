@@ -32,6 +32,8 @@ qt_add_executable(YuYuInstaller
     src/core/YtDlpDownloader.cpp
     src/core/DownloadManager.h
     src/core/DownloadManager.cpp
+    src/core/SiteTester.h
+    src/core/SiteTester.cpp
     src/core/UpdateManager.h
     src/core/UpdateManager.cpp
     src/core/ProxyManager.h

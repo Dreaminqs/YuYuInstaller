@@ -24,6 +24,7 @@
 #include "MediaInfo.h"
 #include "VideoBackgroundItem.h"
 #include "UpdateManager.h"
+#include "SiteTester.h"
 #include "ProxyManager.h"
 #include "TrayManager.h"
 
@@ -185,6 +186,7 @@ int main(int argc, char *argv[]) {
 
     DownloadManager downloadManager;
     UpdateManager updateManager;
+    SiteTester siteTester;
 
     QQmlApplicationEngine engine;
 
@@ -201,6 +203,7 @@ int main(int argc, char *argv[]) {
     rootCtx->setContextProperty("urlAnalyzer", downloadManager.urlAnalyzer());
     rootCtx->setContextProperty("ffmpegProcessor", downloadManager.ffmpegProcessor());
     rootCtx->setContextProperty("updateManager", &updateManager);
+    rootCtx->setContextProperty("siteTester", &siteTester);
     ProxyManager proxyManager;
     rootCtx->setContextProperty("proxyManager", &proxyManager);
     TrayManager trayManager;

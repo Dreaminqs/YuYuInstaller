@@ -56,6 +56,7 @@ private slots:
     void onDownloadFinished();
 
 private:
+    void abortReply(QNetworkReply *&reply);
     bool isNewerVersion(const QString &latest, const QString &current);
 
     QNetworkAccessManager m_netManager;
@@ -74,5 +75,6 @@ private:
     QString m_latestVersion;
     QString m_releaseNotes;
     QString m_downloadUrl;
+    QByteArray m_expectedSha256; // raw 32-byte digest published by GitHub, empty if unavailable
     QString m_statusMessage;
 };

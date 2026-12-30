@@ -435,6 +435,7 @@ void DownloadManager::startTask(const QueuedTask &task) {
         (lowerTaskUrl.contains("hianimes.") && lowerTaskUrl.contains("/watch/") && !lowerTaskUrl.contains(".m3u8")) ||
         (lowerTaskUrl.contains("zokoanime.video/stream/")) ||
         ((lowerTaskUrl.contains("turkanime.to/") || lowerTaskUrl.contains("turkanimetv.")) && lowerTaskUrl.contains("/video/")) ||
+        (QUrl(task.url).host().contains("tranimeizle.", Qt::CaseInsensitive)) ||
         ((lowerTaskUrl.contains("diziwatch.app/") || lowerTaskUrl.contains("diziwatch.net/") || lowerTaskUrl.contains("diziwatch.com/")) && !lowerTaskUrl.contains(".m3u8") && !lowerTaskUrl.contains("master."));
 
     if (isUnresolvedAnimePage) {
